@@ -8,9 +8,9 @@
     "build": "vp build"
   },
   "dependencies": {
-    "dag-flow": "workspace:^0.0.0",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "st-dag": "workspace:^0.0.0"
   },
   "devDependencies": {
     "@types/react": "catalog:",

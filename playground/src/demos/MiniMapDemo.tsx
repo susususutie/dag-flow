@@ -1,73 +1,123 @@
 import { useState } from "react";
-import { DagFlow, MiniMap } from "dag-flow";
-import { BASIC_FLOW, BASIC_NODES, nodeTypes } from "./shared.tsx";
+import { Background, MiniMap, StDag, type StDagPanelPosition } from "st-dag";
+import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
 
-/** MiniMap：pannable / zoomable / autoShow / 尺寸配置 */
+const POSITIONS: StDagPanelPosition[] = [
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+  "none",
+];
+
+/** MiniMap：缩略图视口导航 */
 export default function MiniMapDemo() {
+  const [position, setPosition] = useState<StDagPanelPosition>("bottom-right");
+  const [width, setWidth] = useState(180);
+  const [height, setHeight] = useState(120);
+  const [padding, setPadding] = useState(8);
   const [pannable, setPannable] = useState(true);
   const [zoomable, setZoomable] = useState(true);
   const [autoShow, setAutoShow] = useState(false);
-  const [size, setSize] = useState<"s" | "m" | "l">("m");
-
-  const sizeMap = {
-    s: { width: 132, height: 80 },
-    m: { width: 198, height: 110 },
-    l: { width: 280, height: 160 },
-  };
 
   return (
     <div className="demo-scene">
-      <div className="demo-controls">
-        <label>
-          pannable
+      <Toolbar>
+        <label className="demo-toolbar-label">
+          position
+          <select
+            value={position}
+            onChange={(e) => setPosition(e.target.value as StDagPanelPosition)}
+          >
+            {POSITIONS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="demo-toolbar-label">
+          width
+          <input
+            type="range"
+            min={100}
+            max={320}
+            value={width}
+            onChange={(e) => setWidth(Number(e.target.value))}
+          />
+          {width}
+        </label>
+        <label className="demo-toolbar-label">
+          height
+          <input
+            type="range"
+            min={80}
+            max={240}
+            value={height}
+            onChange={(e) => setHeight(Number(e.target.value))}
+          />
+          {height}
+        </label>
+        <label className="demo-toolbar-label">
+          padding
+          <input
+            type="range"
+            min={0}
+            max={24}
+            value={padding}
+            onChange={(e) => setPadding(Number(e.target.value))}
+          />
+          {padding}
+        </label>
+        <label className="demo-toolbar-label">
           <input
             type="checkbox"
             checked={pannable}
             onChange={(e) => setPannable(e.target.checked)}
           />
+          pannable
         </label>
-        <label>
-          zoomable
+        <label className="demo-toolbar-label">
           <input
             type="checkbox"
             checked={zoomable}
             onChange={(e) => setZoomable(e.target.checked)}
           />
+          zoomable
         </label>
-        <label>
-          autoShow
+        <label className="demo-toolbar-label">
           <input
             type="checkbox"
             checked={autoShow}
             onChange={(e) => setAutoShow(e.target.checked)}
           />
+          autoShow
         </label>
-        <label>
-          尺寸
-          <select value={size} onChange={(e) => setSize(e.target.value as typeof size)}>
-            <option value="s">小</option>
-            <option value="m">中</option>
-            <option value="l">大</option>
-          </select>
-        </label>
-      </div>
+      </Toolbar>
       <div className="demo-canvas">
-        <DagFlow
-          defaultNodes={BASIC_NODES}
-          defaultFlow={BASIC_FLOW}
-          nodeTypes={nodeTypes}
+        <StDag
+          nodes={BASIC_GRAPH.nodes}
+          edges={BASIC_GRAPH.edges}
           fitView
-          fitViewOptions={{ padding: 40 }}
+          style={{ height: "100%" }}
         >
+          <Background variant="dots" />
           <MiniMap
+            position={position}
+            width={width}
+            height={height}
+            padding={padding}
             pannable={pannable}
             zoomable={zoomable}
             autoShow={autoShow}
-            position="bottom-right"
-            {...sizeMap[size]}
           />
-        </DagFlow>
+        </StDag>
       </div>
+      <Hint>
+        <code>pannable</code> 开启后可拖拽视口框；<code>zoomable</code> 开启后滚轮缩放；
+        <code>autoShow</code> 在图完全可见时隐藏；<code>width/height/padding</code>{" "}
+        控制尺寸与内边距。
+      </Hint>
     </div>
   );
 }

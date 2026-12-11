@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
-import "dag-flow/style.css";
+import "st-dag/style.css";
 import "./styles.css";
 
 const container = document.getElementById("root");

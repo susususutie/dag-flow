@@ -1,7 +1,15 @@
-import type { NodeComponentProps } from "../../types/index.ts";
+import type { StDagNodeProps } from "../../types/canvas.ts";
+import Handle from "../Handle.tsx";
 
-/** 默认节点只渲染 label，尺寸和视觉样式由节点外层或调用方控制。 */
-export default function DefaultNode({ id, data }: NodeComponentProps) {
-  const label = data && "label" in data ? (data as { label?: unknown }).label : undefined;
-  return typeof label === "string" || typeof label === "number" ? label : id;
+/** 未注册节点类型的兜底：显示 data.label，缺省显示节点 id */
+export default function DefaultNode({ id, data }: StDagNodeProps) {
+  const label = "label" in data ? data.label : undefined;
+  const text = typeof label === "string" || typeof label === "number" ? label : id;
+  return (
+    <>
+      <Handle type="target" />
+      <div>{text}</div>
+      <Handle type="source" />
+    </>
+  );
 }

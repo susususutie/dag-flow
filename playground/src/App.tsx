@@ -1,109 +1,55 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import BasicDemo from "./demos/BasicDemo.tsx";
-import BasicParallelDemo from "./demos/BasicParallelDemo.tsx";
-import UncontrolledDemo from "./demos/UncontrolledDemo.tsx";
-import ControlledDemo from "./demos/ControlledDemo.tsx";
-import FitViewDemo from "./demos/FitViewDemo.tsx";
-import ViewportDemo from "./demos/ViewportDemo.tsx";
-import ZoomLimitDemo from "./demos/ZoomLimitDemo.tsx";
-import ViewControlDemo from "./demos/ViewControlDemo.tsx";
-import InteractionDemo from "./demos/InteractionDemo.tsx";
-import SelectableDemo from "./demos/SelectableDemo.tsx";
-import DeleteGuardDemo from "./demos/DeleteGuardDemo.tsx";
-import PanZoomConfigDemo from "./demos/PanZoomConfigDemo.tsx";
-import GapDemo from "./demos/GapDemo.tsx";
-import LineStyleDemo from "./demos/LineStyleDemo.tsx";
-import EdgeStatesDemo from "./demos/EdgeStatesDemo.tsx";
-import CustomLayoutDemo from "./demos/CustomLayoutDemo.tsx";
-import ForceLayoutDemo from "./demos/ForceLayoutDemo.tsx";
-import KeyboardDemo from "./demos/KeyboardDemo.tsx";
-import HistoryDemo from "./demos/HistoryDemo.tsx";
+import ComplexStructureDemo from "./demos/ComplexStructureDemo.tsx";
+import DirectionDemo from "./demos/DirectionDemo.tsx";
+import SpacingDemo from "./demos/SpacingDemo.tsx";
 import CustomNodesDemo from "./demos/CustomNodesDemo.tsx";
-import NodeEditorDemo from "./demos/NodeEditorDemo.tsx";
-import ProviderDemo from "./demos/ProviderDemo.tsx";
-import ProviderUncontrolledDemo from "./demos/ProviderUncontrolledDemo.tsx";
+import EditingDemo from "./demos/EditingDemo.tsx";
+import ValidationDemo from "./demos/ValidationDemo.tsx";
+import BackgroundDemo from "./demos/BackgroundDemo.tsx";
 import ControlsDemo from "./demos/ControlsDemo.tsx";
 import MiniMapDemo from "./demos/MiniMapDemo.tsx";
-import BackgroundDemo from "./demos/BackgroundDemo.tsx";
-import FlowEditorDemo from "./demos/FlowEditorDemo.tsx";
+import NodeToolbarDemo from "./demos/NodeToolbarDemo.tsx";
 
-export interface SceneEntry {
+interface Scene {
+  key: string;
+  label: string;
   render: ReactNode;
 }
 
-const SCENES: Array<{
-  group: string;
-  items: Array<{ key: string; label: string; render: ReactNode }>;
-}> = [
+const SCENES: Array<{ group: string; items: Scene[] }> = [
   {
     group: "基础",
-    items: [
-      { key: "basic", label: "基础画布", render: <BasicDemo /> },
-      { key: "basic-parallel", label: "并行拓扑", render: <BasicParallelDemo /> },
-      { key: "uncontrolled", label: "非受控模式", render: <UncontrolledDemo /> },
-      { key: "controlled", label: "受控模式", render: <ControlledDemo /> },
-    ],
+    items: [{ key: "basic", label: "校验 + 分层正交布局", render: <BasicDemo /> }],
   },
   {
-    group: "视口",
+    group: "布局",
     items: [
-      { key: "fit-view", label: "fitView / fitViewOptions", render: <FitViewDemo /> },
-      { key: "viewport", label: "defaultViewport / onMove", render: <ViewportDemo /> },
-      { key: "zoom-limit", label: "minZoom / maxZoom", render: <ZoomLimitDemo /> },
-      { key: "view-control", label: "视口实例 API", render: <ViewControlDemo /> },
-    ],
-  },
-  {
-    group: "交互",
-    items: [
-      { key: "interaction", label: "交互事件回调", render: <InteractionDemo /> },
-      { key: "selectable", label: "节点选择与拖动", render: <SelectableDemo /> },
-      { key: "delete-guard", label: "onBeforeDelete", render: <DeleteGuardDemo /> },
-      { key: "pan-zoom-config", label: "缩放平移配置", render: <PanZoomConfigDemo /> },
-      { key: "keyboard", label: "快捷键 复制/粘贴/撤销", render: <KeyboardDemo /> },
-      { key: "history", label: "撤销/重做历史", render: <HistoryDemo /> },
-    ],
-  },
-  {
-    group: "布局与样式",
-    items: [
-      { key: "gap", label: "布局算法间距", render: <GapDemo /> },
-      { key: "line-style", label: "Edge CSS variables", render: <LineStyleDemo /> },
-      { key: "edge-states", label: "边状态（edgeStates）", render: <EdgeStatesDemo /> },
-      { key: "custom-layout", label: "自定义布局引擎", render: <CustomLayoutDemo /> },
-      { key: "force-layout", label: "显式 layout()", render: <ForceLayoutDemo /> },
+      { key: "complex-structure", label: "复杂串并联结构", render: <ComplexStructureDemo /> },
+      { key: "direction", label: "方向 LR / TB / RL / BT", render: <DirectionDemo /> },
+      { key: "spacing", label: "间距与对齐", render: <SpacingDemo /> },
     ],
   },
   {
     group: "节点",
     items: [
       { key: "custom-nodes", label: "自定义节点", render: <CustomNodesDemo /> },
-      { key: "node-editor", label: "节点增删改建模", render: <NodeEditorDemo /> },
+      { key: "editing", label: "外部插入与链式移动", render: <EditingDemo /> },
     ],
   },
   {
-    group: "组织架构",
-    items: [
-      { key: "provider", label: "外层 Provider + 受控画布", render: <ProviderDemo /> },
-      {
-        key: "provider-uncontrolled",
-        label: "外层 Provider + 非受控画布",
-        render: <ProviderUncontrolledDemo />,
-      },
-    ],
+    group: "校验",
+    items: [{ key: "invalid", label: "非法图诊断", render: <ValidationDemo /> }],
   },
   {
     group: "附加组件",
     items: [
-      { key: "controls", label: "Controls", render: <ControlsDemo /> },
-      { key: "minimap", label: "MiniMap", render: <MiniMapDemo /> },
-      { key: "background", label: "Background", render: <BackgroundDemo /> },
+      { key: "background", label: "Background 背景", render: <BackgroundDemo /> },
+      { key: "controls", label: "Controls 控制器", render: <ControlsDemo /> },
+      { key: "minimap", label: "MiniMap 缩略图", render: <MiniMapDemo /> },
+      { key: "node-toolbar", label: "NodeToolbar 节点工具栏", render: <NodeToolbarDemo /> },
     ],
-  },
-  {
-    group: "复杂示例",
-    items: [{ key: "flow-1", label: "复杂流程编辑器", render: <FlowEditorDemo /> }],
   },
 ];
 
@@ -113,14 +59,15 @@ const FLAT_SCENES = SCENES.flatMap((group) =>
 
 export default function App() {
   const [active, setActive] = useState(FLAT_SCENES[0].key);
-  const current = FLAT_SCENES.find((demo) => demo.key === active) ?? FLAT_SCENES[0];
+  const current = FLAT_SCENES.find((scene) => scene.key === active) ?? FLAT_SCENES[0];
 
   return (
     <div className="demo-app">
       <header className="demo-header">
         <div className="demo-title">
-          <span className="demo-logo">DAG</span>
-          <h1>DAG Flow Playground</h1>
+          <span className="demo-logo">stDAG</span>
+          <h1>st-dag Playground</h1>
+          <span className="demo-subtitle">单源单汇、可平面 stDAG 的正交画布</span>
         </div>
       </header>
       <div className="demo-layout">

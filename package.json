@@ -1,16 +1,16 @@
 {
-  "name": "dag-flow",
+  "name": "st-dag",
   "version": "0.0.0",
-  "description": "An interactive React DAG canvas driven by nodes and nested flow structures for automatic serial and parallel layout.",
-  "homepage": "https://github.com/author/library#readme",
+  "description": "A React orthogonal canvas for single-source single-sink series-parallel stDAGs.",
+  "homepage": "https://github.com/author/st-dag#readme",
   "bugs": {
-    "url": "https://github.com/author/library/issues"
+    "url": "https://github.com/author/st-dag/issues"
   },
   "license": "MIT",
   "author": "Author Name <author.name@mail.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/author/library.git"
+    "url": "git+https://github.com/author/st-dag.git"
   },
   "files": [
     "dist"

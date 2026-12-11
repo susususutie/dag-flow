@@ -1,65 +1,77 @@
-import { DagFlow } from "dag-flow";
-import { StatusNode, STATUS_COLORS } from "./shared.tsx";
-import type { StatusNodeProps } from "./shared.tsx";
+import { useState } from "react";
+import { Handle, StDag, type StDagNodeProps, type StDagNodeTypes, type StDagNode } from "st-dag";
+import {
+  Hint,
+  STATUS_NODE_TYPES,
+  Toolbar,
+  edge,
+  graph,
+  sourceNode,
+  targetNode,
+} from "./shared.tsx";
 
-/** 自定义节点：nodeTypes 注册多种节点组件，按节点 type 字段分发 */
-
-function CardNode(
-  props: StatusNodeProps & { data?: { label?: string; desc?: string; status?: string } },
-) {
-  const status = props.data?.status ?? "default";
+/** 指标节点：从 data 读取数值并渲染自定义结构 */
+function MetricNode({ id, data, selected }: StDagNodeProps) {
+  const label = typeof data.label === "string" ? data.label : id;
+  const value = typeof data.value === "number" ? data.value : 0;
+  const unit = typeof data.unit === "string" ? data.unit : "";
   return (
-    <div className="demo-card-node" style={{ borderColor: STATUS_COLORS[status] ?? "#d9d9d9" }}>
-      <div className="demo-card-title">{props.data?.label ?? props.id}</div>
-      <div className="demo-card-desc">{props.data?.desc}</div>
-    </div>
+    <>
+      <Handle type="target" />
+      <div
+        className={["demo-metric-node", selected ? "demo-metric-node--selected" : ""]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <span className="demo-metric-label">{label}</span>
+        <span className="demo-metric-value">
+          {value}
+          <small>{unit}</small>
+        </span>
+      </div>
+      <Handle type="source" />
+    </>
   );
 }
 
-function IconNode(props: StatusNodeProps) {
-  return (
-    <div
-      className="demo-icon-node"
-      style={
-        props.selected
-          ? { borderColor: "#1677ff", boxShadow: "0 0 0 2px rgba(22,119,255,0.2)" }
-          : undefined
-      }
-    >
-      <span className="demo-icon-node-symbol">◆</span>
-      <span>{props.data?.label ?? props.id}</span>
-    </div>
-  );
-}
-
-const nodeTypes = {
-  status: StatusNode,
-  card: CardNode,
-  icon: IconNode,
+const NODE_TYPES: StDagNodeTypes = {
+  ...STATUS_NODE_TYPES,
+  metric: MetricNode,
 };
 
-const NODES = [
-  {
-    id: "request",
-    type: "card",
-    data: { label: "提交申请", desc: "填写申请信息并提交", status: "processing" },
-  },
-  { id: "approve", type: "status", data: { label: "审批", status: "warning" } },
-  { id: "review-1", type: "icon", data: { label: "审核一" } },
-  { id: "review-2", type: "icon", data: { label: "审核二" } },
-  { id: "finish", type: "card", data: { label: "完成", desc: "流程结束归档", status: "success" } },
-];
+const GRAPH = graph(
+  [
+    sourceNode("s", "采集"),
+    { id: "m1", type: "metric", data: { label: "成功率", value: 99.2, unit: "%" } },
+    { id: "m2", type: "metric", data: { label: "平均耗时", value: 128, unit: "ms" } },
+    targetNode("t", "汇总"),
+  ] satisfies StDagNode[],
+  [edge("s", "m1"), edge("s", "m2"), edge("m1", "t"), edge("m2", "t")],
+);
 
+/** 自定义节点：nodeTypes 注册 + 节点 data 驱动渲染 */
 export default function CustomNodesDemo() {
+  const [selected, setSelected] = useState<string | null>(null);
+
   return (
-    <div className="demo-canvas">
-      <DagFlow
-        defaultNodes={NODES}
-        defaultFlow={["request", [["approve"], ["review-1", "review-2"]], "finish"]}
-        nodeTypes={nodeTypes}
-        fitView
-        fitViewOptions={{ padding: 40 }}
-      />
+    <div className="demo-scene">
+      <Toolbar>
+        <span className="demo-toolbar-label">自定义 metric + 内置 source/target</span>
+        <span className="demo-badge demo-badge--muted">当前选中：{selected ?? "无"}</span>
+      </Toolbar>
+      <div className="demo-canvas">
+        <StDag
+          nodes={GRAPH.nodes}
+          edges={GRAPH.edges}
+          nodeTypes={NODE_TYPES}
+          fitView
+          style={{ height: "100%" }}
+          onSelectionChange={setSelected}
+        />
+      </div>
+      <Hint>
+        未注册类型回退到默认节点；自定义节点通过 Handle 声明 target/source 端口（方向跟随画布）。
+      </Hint>
     </div>
   );
 }

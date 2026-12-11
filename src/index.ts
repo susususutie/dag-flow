@@ -1,47 +1,65 @@
 import "./styles/style.css";
 
-export { default as DagFlow } from "./container/DagFlow/index.tsx";
-export type { DagFlowProps } from "./container/DagFlow/index.tsx";
-export { default as DagFlowProvider } from "./components/DagFlowProvider/index.tsx";
-export { default as OverlayPortal } from "./components/OverlayPortal/index.tsx";
-export type { OverlayPortalProps } from "./components/OverlayPortal/index.tsx";
-export { default as ViewportPortal } from "./components/ViewportPortal/index.tsx";
-export type { ViewportPortalProps } from "./components/ViewportPortal/index.tsx";
-
-export { default as useDAGState } from "./hooks/useDAGState.ts";
-export { default as useDAGInstance } from "./hooks/useDAGInstance.ts";
-export { default as useDAGHistory } from "./hooks/useDAGHistory.ts";
-export type { DAGHistory } from "./hooks/useDAGHistory.ts";
+// stDAG 画布与编辑
+export { default, default as StDag } from "./container/StDag.tsx";
+export { default as StDagProvider } from "./components/StDagProvider.tsx";
+export { default as useStDag } from "./hooks/useStDag.ts";
 export { default as useNodes } from "./hooks/useNodes.ts";
-export { default as useFlow } from "./hooks/useFlow.ts";
+export { default as useNode } from "./hooks/useNode.ts";
+export { default as useEdges } from "./hooks/useEdges.ts";
+export { default as useEdge } from "./hooks/useEdge.ts";
 export { default as useViewport } from "./hooks/useViewport.ts";
+export { default as useSelection } from "./hooks/useSelection.ts";
 export { default as useNodesInitialized } from "./hooks/useNodesInitialized.ts";
-export { useNodeId } from "./contexts/NodeIdContext.tsx";
-export { default as useCanvasState } from "./hooks/useCanvasState.ts";
-export { default as useCanvasInteraction } from "./hooks/useCanvasInteraction.ts";
-
-// additional-components
+export { default as useLayoutStatus } from "./hooks/useLayoutStatus.ts";
+export { default as Handle } from "./components/Handle.tsx";
+export { default as DefaultNode } from "./components/Nodes/DefaultNode.tsx";
+export { default as SourceNode } from "./components/Nodes/SourceNode.tsx";
+export { default as TargetNode } from "./components/Nodes/TargetNode.tsx";
 export { default as Background } from "./additional-components/Background.tsx";
-export type { BackgroundProps } from "./additional-components/Background.tsx";
 export { default as Controls } from "./additional-components/Controls.tsx";
-export type { ControlsProps } from "./additional-components/Controls.tsx";
+export { default as ControlButton } from "./additional-components/ControlButton.tsx";
 export { default as MiniMap } from "./additional-components/MiniMap.tsx";
+export { default as NodeToolbar } from "./additional-components/NodeToolbar.tsx";
+export { default as OverlayPortal } from "./components/OverlayPortal.tsx";
+export { default as ViewportPortal } from "./components/ViewportPortal.tsx";
+export { useStDagContext } from "./contexts/StDagContext.tsx";
+export type { StDagContextValue } from "./contexts/StDagContext.tsx";
+export type { StDagProviderProps } from "./components/StDagProvider.tsx";
+export type { StDagSnapshot } from "./store/StDagStore.ts";
+export type { BackgroundProps } from "./additional-components/Background.tsx";
+export type { ControlsProps } from "./additional-components/Controls.tsx";
+export type { ControlButtonProps } from "./additional-components/ControlButton.tsx";
 export type { MiniMapProps } from "./additional-components/MiniMap.tsx";
-export { default as NodeToolbar } from "./additional-components/NodeToolbar/NodeToolbar.tsx";
-export type { NodeToolbarProps } from "./additional-components/NodeToolbar/NodeToolbar.tsx";
+export type { OverlayPortalProps } from "./components/OverlayPortal.tsx";
+export type { ViewportPortalProps } from "./components/ViewportPortal.tsx";
+export type {
+  NodeToolbarAlign,
+  NodeToolbarPosition,
+  NodeToolbarProps,
+} from "./additional-components/NodeToolbar.tsx";
+export { insertNodeOnEdge, moveNodeToEdge } from "./utils/editing.ts";
+export { createStDagLayoutEngine, stDagLayoutEngine } from "./utils/layout/default.ts";
 
-export { default as applyNodeChanges } from "./utils/changes.ts";
-export { computeDagEdges, getEdgeId } from "./utils/edges.ts";
-export { default as Flow } from "./utils/Flow.ts";
+// 校验与几何
+export { createPlanarityChecker } from "./utils/planarity.ts";
+export { validateStDag } from "./utils/validate.ts";
+export { validateOrthogonalLayout } from "./utils/geometry.ts";
 export {
-  computeLayout,
-  createDefaultLayoutEngine,
-  defaultLayoutEngine,
-  getNodesBounds,
-} from "./utils/layout.ts";
-export type { DefaultLayoutOptions } from "./utils/layout.ts";
-export { default as computeFitView } from "./utils/geometry.ts";
-export { getSmoothStepPath, getBezierPath, getStraightPath } from "./utils/edges/paths.ts";
-export { palette, statusColorMap, isValidColor } from "./utils/color.ts";
+  extractCanvasGeometry,
+  flattenQuadraticBezier,
+  normalizeViewportPoint,
+  parseEdgeId,
+  parseOrthogonalPath,
+} from "./utils/dom.ts";
+export type {
+  CanvasGeometryOptions,
+  ExtractedCanvasGeometry,
+  OrthogonalPathParseOptions,
+  PathCornerMode,
+  RectLike,
+} from "./utils/dom.ts";
+
+// 配色工具保留在 utils/color.ts，供自定义节点按需引用，不进入公共 API。
 
 export * from "./types/index.ts";

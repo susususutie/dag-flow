@@ -1,168 +1,141 @@
-import { NodeToolbar, Position } from "dag-flow";
-import type { DAGNode, FlowModel, NodeProps } from "dag-flow";
+import type { ReactNode } from "react";
+import { Handle } from "st-dag";
+import type {
+  StDagEdge,
+  StDagGraph,
+  StDagLayoutStatus,
+  StDagNode,
+  StDagNodeProps,
+  StDagNodeTypes,
+} from "st-dag";
 
-/** 状态节点徽标色板 */
-export const STATUS_COLORS: Record<string, string> = {
+type StatusColor = "primary" | "success" | "error" | "warning" | "processing" | "default";
+
+const STATUS_COLORS: Record<StatusColor, string> = {
+  primary: "#1677ff",
   success: "#52c41a",
   error: "#ff4d4f",
   warning: "#faad14",
   processing: "#1677ff",
+  default: "#bfbfbf",
 };
 
-export type StatusNodeProps = NodeProps<{ label?: string; status?: keyof typeof STATUS_COLORS }>;
+/** 状态节点：所有 demo 共用的自定义节点实现 */
+export function StatusNode({ id, data, selected }: StDagNodeProps) {
+  const label = typeof data.label === "string" ? data.label : id;
+  const status = typeof data.status === "string" ? data.status : "default";
+  const desc = typeof data.desc === "string" ? data.desc : null;
+  const color = STATUS_COLORS[status as StatusColor] ?? STATUS_COLORS.default;
 
-/** 自定义节点：状态徽标 + 标签 */
-export function StatusNode(props: StatusNodeProps) {
-  const { id, data, selectable, selected } = props;
-  const status = data?.status ?? "default";
   return (
     <>
-      <NodeToolbar position={Position.Top} style={{ display: "flex", gap: 4 }}>
-        <button type="button" onClick={(event) => event.stopPropagation()}>
-          编辑
-        </button>
-        <button type="button" onClick={(event) => event.stopPropagation()}>
-          删除
-        </button>
-      </NodeToolbar>
+      <Handle type="target" />
       <div
-        className={[
-          "demo-status-node",
-          selectable ? "demo-status-node--selectable" : "",
-          selected ? "demo-status-node--selected" : "",
-        ]
+        className={["demo-status-node", selected ? "demo-status-node--selected" : ""]
           .filter(Boolean)
           .join(" ")}
       >
-        <span
-          className="demo-status-dot"
-          style={{ backgroundColor: STATUS_COLORS[status] ?? "#d9d9d9" }}
-        />
-        <span>{data?.label ?? id}</span>
+        <span className="demo-status-dot" style={{ backgroundColor: color }} />
+        <span className="demo-status-copy">
+          <span className="demo-status-label">{label}</span>
+          {desc && <span className="demo-status-desc">{desc}</span>}
+        </span>
       </div>
+      <Handle type="source" />
     </>
   );
 }
 
-/** 基础拓扑：入口 → 三路并行 → 汇合 → 串行收尾 */
-export const BASIC_NODES: DAGNode[] = [
-  {
-    id: "start",
-    position: { x: 0, y: 56 },
-    data: { label: "发起申请", status: "processing" },
-  },
-  {
-    id: "approve-a",
-    type: "status",
-    position: { x: 310, y: 0 },
-    data: { label: "部门审批", status: "warning" },
-  },
-  {
-    id: "approve-b1",
-    type: "status",
-    position: { x: 310, y: 56 },
-    data: { label: "财务初审", status: "success" },
-  },
-  {
-    id: "approve-b2",
-    type: "status",
-    position: { x: 620, y: 56 },
-    data: { label: "财务复审", status: "success" },
-  },
-  {
-    id: "check",
-    type: "status",
-    position: { x: 310, y: 112 },
-    data: { label: "合规校验", status: "processing" },
-  },
-  {
-    id: "exec",
-    type: "status",
-    position: { x: 930, y: 56 },
-    data: { label: "执行计划", status: "default" },
-  },
-  {
-    id: "archive",
-    position: { x: 1240, y: 56 },
-    data: { label: "归档", status: "default" },
-  },
-];
+export const STATUS_NODE_TYPES: StDagNodeTypes = {
+  status: StatusNode,
+};
 
-export const BASIC_FLOW: FlowModel = [
-  "start",
-  [["approve-a"], ["approve-b1", "approve-b2"], ["check"]],
-  "exec",
-  "archive",
-];
+export function node(id: string, label: string, _status?: StatusColor, _desc?: string): StDagNode {
+  return { id, data: { label } };
+}
 
-/** 并行密集拓扑：四路并行，其中两路含组内串行 */
-export const PARALLEL_NODES: DAGNode[] = [
-  {
-    id: "p1",
-    // type: "status",
-    position: { x: 0, y: 84 },
-    data: { label: "步骤 1", status: "processing" },
-  },
-  {
-    id: "p2-1",
-    // type: "status",
-    position: { x: 310, y: 0 },
-    data: { label: "分支 2-1", status: "default" },
-  },
-  {
-    id: "p2-2",
-    // type: "status",
-    position: { x: 620, y: 0 },
-    data: { label: "分支 2-2", status: "success" },
-  },
-  {
-    id: "p3",
-    // type: "status",
-    position: { x: 310, y: 56 },
-    data: { label: "分支 3", status: "default" },
-  },
-  {
-    id: "p4-1",
-    // type: "status",
-    position: { x: 310, y: 112 },
-    data: { label: "分支 4-1", status: "default" },
-  },
-  {
-    id: "p4-2",
-    // type: "status",
-    position: { x: 620, y: 112 },
-    data: { label: "分支 4-2", status: "warning" },
-  },
-  {
-    id: "p5",
-    // type: "status",
-    position: { x: 310, y: 168 },
-    data: { label: "分支 5", status: "default" },
-  },
-  {
-    id: "done",
-    type: "status",
-    position: { x: 930, y: 84 },
-    data: { label: "完成", status: "success" },
-  },
-];
+export function sourceNode(id: string, label: string): StDagNode {
+  return { id, type: "source", data: { label } };
+}
 
-export const PARALLEL_FLOW: FlowModel = [
-  "p1",
-  [["p2-1", "p2-2"], ["p3"], ["p4-1", "p4-2"], ["p5"]],
-  "done",
-];
+export function targetNode(id: string, label: string): StDagNode {
+  return { id, type: "target", data: { label } };
+}
 
-export const nodeTypes = { status: StatusNode };
+export function edge(source: string, target: string): StDagEdge {
+  return { source, target };
+}
 
-/** 变更日志面板 */
-export function LogPanel({ logs }: { logs: string[] }) {
-  if (logs.length === 0) return null;
+export function graph(nodes: StDagNode[], edges: StDagEdge[]): StDagGraph {
+  return { nodes, edges };
+}
+
+export interface ToolbarProps {
+  children: ReactNode;
+}
+
+export function Toolbar({ children }: ToolbarProps) {
+  return <div className="demo-toolbar">{children}</div>;
+}
+
+export function Hint({ children }: { children: ReactNode }) {
+  return <p className="demo-hint">{children}</p>;
+}
+
+export function LayoutStatusBadge({ status }: { status: StDagLayoutStatus | null }) {
+  if (!status) return <span className="demo-badge demo-badge--muted">等待布局</span>;
+  if (status.certified) return <span className="demo-badge demo-badge--ok">几何认证通过</span>;
   return (
-    <ul className="demo-log">
-      {logs.map((log, index) => (
-        <li key={`${index}-${log}`}>{log}</li>
-      ))}
-    </ul>
+    <span className="demo-badge demo-badge--error" title={status.reason}>
+      未认证
+    </span>
   );
 }
+
+/** 基础 DAG：单源单汇 + 二路分叉/汇合 */
+export const BASIC_GRAPH = graph(
+  [
+    sourceNode("s", "开始"),
+    node("a", "审批 A"),
+    node("b", "审批 B"),
+    node("c", "汇合"),
+    targetNode("t", "结束"),
+  ],
+  [edge("s", "a"), edge("s", "b"), edge("a", "c"), edge("b", "c"), edge("c", "t")],
+);
+
+/** 链式移动 / 外部插入用的 DAG：两条互不相邻的链 */
+export const EDITING_GRAPH = graph(
+  [
+    sourceNode("s", "开始"),
+    node("a", "可移动节点"),
+    node("b", "后续"),
+    node("x", "旁路节点"),
+    targetNode("t", "结束"),
+  ],
+  [edge("s", "a"), edge("a", "b"), edge("b", "t"), edge("s", "x"), edge("x", "t")],
+);
+
+/** 复杂串并联结构：三路并行，其中一路组内串行 */
+export const COMPLEX_NODES: StDagNode[] = [
+  sourceNode("Start", "开始"),
+  node("A", "准备"),
+  node("B1", "分支 1"),
+  node("B2-1", "分支 2-1"),
+  node("B2-2", "分支 2-2"),
+  node("B3", "分支 3"),
+  node("C", "汇合"),
+  targetNode("End", "结束"),
+];
+
+export const COMPLEX_GRAPH = graph(COMPLEX_NODES, [
+  edge("Start", "A"),
+  edge("A", "B1"),
+  edge("A", "B2-1"),
+  edge("B2-1", "B2-2"),
+  edge("A", "B3"),
+  edge("B1", "C"),
+  edge("B2-2", "C"),
+  edge("B3", "C"),
+  edge("C", "End"),
+]);

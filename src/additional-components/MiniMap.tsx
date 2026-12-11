@@ -1,249 +1,293 @@
-import { useCallback, useMemo, useRef } from "react";
-import type { CSSProperties } from "react";
-import useCanvasState from "../hooks/useCanvasState.ts";
-import useCanvasDispatch from "../hooks/useCanvasDispatch.ts";
-import useCanvasTransform from "../hooks/useCanvasTransform.ts";
-import useRafCanvasDispatch from "../hooks/useRafCanvasDispatch.ts";
-import useSize from "../hooks/useSize.ts";
-import type { PanelPosition } from "../types/index.ts";
-import {
-  centerViewportOnMiniMapPoint,
-  getMiniMapViewportOrigin,
-  toMiniMapCoordinate,
-} from "./minimapGeometry.ts";
+import type {
+  CSSProperties,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  WheelEvent as ReactWheelEvent,
+} from "react";
+import { useEffect, useRef } from "react";
+import { useStDagContext } from "../contexts/StDagContext.tsx";
+import type { StDagLayoutSnapshot, StDagPanelPosition } from "../types/canvas.ts";
 
 export interface MiniMapProps {
-  /** 小地图宽度，默认 198 */
+  /** 画布内停靠位置，默认 "bottom-right" */
+  position?: StDagPanelPosition;
+  /** 小地图宽度，默认 180 */
   width?: number;
-  /** 小地图高度，默认 110 */
+  /** 小地图高度，默认 120 */
   height?: number;
-  /** 是否可拖拽/点击平移视口（React Flow MiniMap pannable），默认 false */
+  /** 内容区域内边距，默认 8 */
+  padding?: number;
+  /** 是否可拖拽/点击平移视口，默认 false */
   pannable?: boolean;
-  /** 是否可滚轮缩放视口（React Flow MiniMap zoomable），默认 false */
+  /** 是否可滚轮缩放视口，默认 false */
   zoomable?: boolean;
   /** 内容超出视口时才显示，默认 false */
   autoShow?: boolean;
-  /**
-   * 画布内停靠位置（绝对定位），默认 "bottom-right"；
-   * "none" 不做定位，由外部容器（如自定义 div）负责布局。
-   */
-  position?: PanelPosition;
 }
 
-const POSITION_OFFSET: Record<PanelPosition, CSSProperties> = {
-  "top-left": { top: 16, left: 16 },
-  "top-right": { top: 16, right: 16 },
-  "bottom-left": { bottom: 16, left: 16 },
-  "bottom-right": { bottom: 16, right: 16 },
-  none: {},
-};
+interface MiniMapRect {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
-/**
- * 地图组件。
- */
-export default function MiniMap(props: MiniMapProps) {
-  const {
-    width = 198,
-    height = 110,
-    autoShow = false,
-    pannable = false,
-    zoomable = false,
-    position = "bottom-right",
-  } = props;
+interface MiniMapModel {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  minX: number;
+  minY: number;
+  contentWidth: number;
+  contentHeight: number;
+  rects: MiniMapRect[];
+}
 
-  const { uid, flow, nodeDimensions, nodeMap } = useCanvasState();
-  const { x, y, zoom } = useCanvasTransform();
-  const dispatch = useCanvasDispatch();
-  const dispatchOnAnimationFrame = useRafCanvasDispatch();
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
 
-  const layoutRef = useRef<HTMLDivElement>(null);
+function buildMiniMapModel(
+  snapshot: StDagLayoutSnapshot,
+  innerWidth: number,
+  innerHeight: number,
+): MiniMapModel | null {
+  if (innerWidth <= 0 || innerHeight <= 0) return null;
 
-  const getContainer = useCallback(() => document.getElementById(uid), [uid]);
-  const containerSize = useSize(getContainer);
-  const minimapRef = useRef<HTMLDivElement>(null);
-  const minimapWrapperSize = useSize(minimapRef);
+  const boxes: MiniMapRect[] = [];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
 
-  const nodes = useMemo(() => {
-    const allNodes = flow.flat().flat();
-    const list: { id: string; x: number; y: number; width: number; height: number }[] = [];
-    for (const id of allNodes) {
-      const dims = nodeDimensions.get(id);
-      if (!dims?.width || !dims.height) continue;
-      const pos = nodeMap?.get(id)?.position;
-      if (!pos) continue;
-      list.push({ id, x: pos.x, y: pos.y, width: dims.width, height: dims.height });
-    }
-    return list;
-  }, [flow, nodeDimensions, nodeMap]);
-  const flowOriginSize = useMemo(
-    () =>
-      nodes.reduce(
-        (acc, node) => ({
-          minLeft: Math.min(acc.minLeft, node.x),
-          minTop: Math.min(acc.minTop, node.y),
-          maxLeft: Math.max(acc.maxLeft, node.x + node.width),
-          maxTop: Math.max(acc.maxTop, node.y + node.height),
-        }),
-        { minLeft: Infinity, minTop: Infinity, maxLeft: -Infinity, maxTop: -Infinity },
-      ),
-    [nodes],
-  );
-  const originWidth = flowOriginSize.maxLeft - flowOriginSize.minLeft;
-  const originHeight = flowOriginSize.maxTop - flowOriginSize.minTop;
-  const graphOrigin = useMemo(
-    () => ({ x: flowOriginSize.minLeft, y: flowOriginSize.minTop }),
-    [flowOriginSize.minLeft, flowOriginSize.minTop],
-  );
-  const flowScale = useMemo(() => {
-    if (!Number.isFinite(originWidth) || !Number.isFinite(originHeight)) return null;
-    if (originWidth && originHeight && minimapWrapperSize?.width && minimapWrapperSize?.height) {
-      let calcScale: number;
-      if (originWidth / originHeight > minimapWrapperSize.width / minimapWrapperSize.height) {
-        calcScale = minimapWrapperSize.width / originWidth;
-      } else {
-        calcScale = minimapWrapperSize.height / originHeight;
-      }
-      return Math.min(calcScale, 0.08);
-    }
-    return null;
-  }, [originWidth, originHeight, minimapWrapperSize?.width, minimapWrapperSize?.height]);
+  for (const node of snapshot.graph.nodes) {
+    const position = snapshot.positions.get(node.id);
+    const dimensions = snapshot.dimensions.get(node.id);
+    if (!position || !dimensions || dimensions.width <= 0 || dimensions.height <= 0) continue;
 
-  const nodeElements = useMemo(() => {
-    if (flowScale === null) return [];
-    return nodes.map((node) => (
-      <div
-        key={node.id}
-        className="dag-flow-minimap__node"
-        style={{
-          left: toMiniMapCoordinate(node.x, graphOrigin.x, flowScale),
-          top: toMiniMapCoordinate(node.y, graphOrigin.y, flowScale),
-          width: node.width * flowScale,
-          height: node.height * flowScale,
-        }}
-      />
-    ));
-  }, [flowScale, graphOrigin.x, graphOrigin.y, nodes]);
+    boxes.push({
+      id: node.id,
+      left: position.x,
+      top: position.y,
+      width: dimensions.width,
+      height: dimensions.height,
+    });
+    minX = Math.min(minX, position.x);
+    minY = Math.min(minY, position.y);
+    maxX = Math.max(maxX, position.x + dimensions.width);
+    maxY = Math.max(maxY, position.y + dimensions.height);
+  }
+
+  if (boxes.length === 0) return null;
+
+  const contentWidth = Math.max(1, maxX - minX);
+  const contentHeight = Math.max(1, maxY - minY);
+  const scale = Math.min(innerWidth / contentWidth, innerHeight / contentHeight);
+  const offsetX = (innerWidth - contentWidth * scale) / 2;
+  const offsetY = (innerHeight - contentHeight * scale) / 2;
+
+  return {
+    scale,
+    offsetX,
+    offsetY,
+    minX,
+    minY,
+    contentWidth,
+    contentHeight,
+    rects: boxes.map((box) => ({
+      id: box.id,
+      left: (box.left - minX) * scale + offsetX,
+      top: (box.top - minY) * scale + offsetY,
+      width: box.width * scale,
+      height: box.height * scale,
+    })),
+  };
+}
+
+/** 缩略图：绘制认证布局的节点与当前视口矩形，点击/拖拽可平移视口 */
+export default function MiniMap({
+  position = "bottom-right",
+  width = 180,
+  height = 120,
+  padding = 8,
+  pannable = false,
+  zoomable = false,
+  autoShow = false,
+}: MiniMapProps) {
+  const { viewport, canvasSize, minZoom, maxZoom, getLayoutSnapshot, getViewport, setViewport } =
+    useStDagContext();
+  const safePadding = Math.max(0, padding);
+  const innerWidth = Math.max(0, width - safePadding * 2);
+  const innerHeight = Math.max(0, height - safePadding * 2);
+  const snapshot = getLayoutSnapshot();
+  const model = snapshot ? buildMiniMapModel(snapshot, innerWidth, innerHeight) : null;
+  const zoom = viewport.zoom > 0 ? viewport.zoom : 1;
 
   const isDraggingRef = useRef(false);
   const dragLastRef = useRef({ x: 0, y: 0 });
+  const rafRef = useRef(0);
+  const pendingPanRef = useRef<{ dx: number; dy: number } | null>(null);
 
-  const visibleLeft = -x / zoom;
-  const visibleTop = -y / zoom;
-  const hide =
-    nodes.length === 0 ||
-    Boolean(
-      containerSize &&
-      flowOriginSize.minLeft >= visibleLeft &&
-      flowOriginSize.minTop >= visibleTop &&
-      flowOriginSize.maxLeft <= visibleLeft + containerSize.width / zoom &&
-      flowOriginSize.maxTop <= visibleTop + containerSize.height / zoom,
-    );
-  if (hide && autoShow) return null;
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
-  const handleClick = (e: React.MouseEvent) => {
-    if (!pannable || !flowScale || !containerSize) return;
-    e.stopPropagation();
-    const rect = layoutRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const viewport = centerViewportOnMiniMapPoint(
-      { x: clickX, y: clickY },
-      graphOrigin,
-      flowScale,
-      containerSize,
+  const visibleLeft = -viewport.x / zoom;
+  const visibleTop = -viewport.y / zoom;
+  const fullyVisible =
+    !!model &&
+    canvasSize.width > 0 &&
+    canvasSize.height > 0 &&
+    model.minX >= visibleLeft &&
+    model.minY >= visibleTop &&
+    model.minX + model.contentWidth <= visibleLeft + canvasSize.width / zoom &&
+    model.minY + model.contentHeight <= visibleTop + canvasSize.height / zoom;
+  if (autoShow && fullyVisible) return null;
+
+  const viewportStyle: CSSProperties | null = model
+    ? {
+        left: (-viewport.x / zoom - model.minX) * model.scale + model.offsetX,
+        top: (-viewport.y / zoom - model.minY) * model.scale + model.offsetY,
+        width: Math.max(1, (canvasSize.width / zoom) * model.scale),
+        height: Math.max(1, (canvasSize.height / zoom) * model.scale),
+        pointerEvents: pannable ? "auto" : "none",
+        cursor: pannable ? "move" : "default",
+      }
+    : null;
+
+  const centerOnScenePoint = (clientX: number, clientY: number, rect: DOMRect) => {
+    if (!model || canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    const x = clamp(clientX - rect.left, 0, rect.width);
+    const y = clamp(clientY - rect.top, 0, rect.height);
+    const graphX = model.minX + (x - model.offsetX) / model.scale;
+    const graphY = model.minY + (y - model.offsetY) / model.scale;
+    setViewport({
       zoom,
-    );
-    dispatch({ type: "PAN", payload: viewport });
-  };
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (!pannable || !dispatch) return;
-    isDraggingRef.current = true;
-    dragLastRef.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.stopPropagation();
-    e.preventDefault();
-  };
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!pannable || !isDraggingRef.current || !dispatch || !flowScale) return;
-    const dx = e.clientX - dragLastRef.current.x;
-    const dy = e.clientY - dragLastRef.current.y;
-    if (dx === 0 && dy === 0) return;
-    dragLastRef.current = { x: e.clientX, y: e.clientY };
-
-    const canvasDx = -(dx / flowScale) * zoom;
-    const canvasDy = -(dy / flowScale) * zoom;
-
-    dispatchOnAnimationFrame({ type: "PAN_BY", payload: { dx: canvasDx, dy: canvasDy } });
-  };
-  const handlePointerUp = (e: React.PointerEvent) => {
-    isDraggingRef.current = false;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-  };
-  // 滚轮缩放视口（React Flow MiniMap zoomable），以视口中心为锚点
-  const handleWheel = (e: React.WheelEvent) => {
-    if (!zoomable || !containerSize) return;
-    e.stopPropagation();
-    const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    dispatch({
-      type: "ZOOM",
-      payload: { delta, mouseX: containerSize.width / 2, mouseY: containerSize.height / 2 },
+      x: canvasSize.width / 2 - graphX * zoom,
+      y: canvasSize.height / 2 - graphY * zoom,
     });
   };
 
-  const viewportOrigin = flowScale
-    ? getMiniMapViewportOrigin({ x, y, zoom }, graphOrigin, flowScale)
-    : null;
-  const wrapperStyle: CSSProperties = {
-    ...POSITION_OFFSET[position],
-    ...(position === "none" ? {} : { position: "absolute", zIndex: 30 }),
-    width,
-    height,
-    cursor: pannable ? "move" : "default",
+  const handleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    centerOnScenePoint(event.clientX, event.clientY, rect);
+  };
+
+  const flushPan = () => {
+    rafRef.current = 0;
+    const pending = pendingPanRef.current;
+    pendingPanRef.current = null;
+    if (!pending) return;
+    const current = getViewport();
+    setViewport({ ...current, x: current.x + pending.dx, y: current.y + pending.dy });
+  };
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pannable || !model) return;
+    isDraggingRef.current = true;
+    dragLastRef.current = { x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pannable || !isDraggingRef.current || !model) return;
+    const dx = event.clientX - dragLastRef.current.x;
+    const dy = event.clientY - dragLastRef.current.y;
+    if (dx === 0 && dy === 0) return;
+    dragLastRef.current = { x: event.clientX, y: event.clientY };
+
+    const canvasDx = -(dx / model.scale) * zoom;
+    const canvasDy = -(dy / model.scale) * zoom;
+    const previous = pendingPanRef.current;
+    pendingPanRef.current = {
+      dx: (previous?.dx ?? 0) + canvasDx,
+      dy: (previous?.dy ?? 0) + canvasDy,
+    };
+    if (!rafRef.current) rafRef.current = requestAnimationFrame(flushPan);
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    isDraggingRef.current = false;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    if (!zoomable || canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    event.stopPropagation();
+    const delta = event.deltaY > 0 ? -0.1 : 0.1;
+    const nextZoom = clamp(zoom * (1 + delta), minZoom, maxZoom);
+    if (nextZoom === zoom) return;
+    const centerX = canvasSize.width / 2;
+    const centerY = canvasSize.height / 2;
+    const scale = nextZoom / zoom;
+    setViewport({
+      zoom: nextZoom,
+      x: centerX - (centerX - viewport.x) * scale,
+      y: centerY - (centerY - viewport.y) * scale,
+    });
   };
 
   return (
     <div
-      className="dag-flow-minimap"
-      style={wrapperStyle}
-      data-testid="minimap"
-      onClick={handleClick}
+      className="st-dag__minimap"
+      data-position={position}
+      data-testid="st-dag-minimap"
+      style={{ width, height, cursor: pannable ? "move" : "crosshair" }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
       onWheel={handleWheel}
     >
-      <div ref={minimapRef} className="dag-flow-minimap__center">
-        {flowScale && containerSize ? (
-          <div
-            ref={layoutRef}
-            className="dag-flow-minimap__layout"
-            style={{
-              width: originWidth * flowScale,
-              height: originHeight * flowScale,
-            }}
-          >
-            <div className="dag-flow-minimap__nodes">{nodeElements}</div>
+      {model && viewportStyle ? (
+        <div
+          className="st-dag__minimap-scene"
+          style={{
+            top: safePadding,
+            left: safePadding,
+            width: innerWidth,
+            height: innerHeight,
+          }}
+          onClick={handleClick}
+        >
+          {model.rects.map((rect) => (
             <div
-              data-testid="minimap-view-box"
-              className="dag-flow-minimap__view-box"
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              onLostPointerCapture={() => {
-                isDraggingRef.current = false;
-              }}
+              key={rect.id}
+              className="st-dag__minimap-node"
+              data-minimap-node-id={rect.id}
               style={{
-                cursor: pannable ? "move" : "default",
-                width: containerSize.width * flowScale,
-                height: containerSize.height * flowScale,
-                transform: `translate(${viewportOrigin?.x ?? 0}px, ${viewportOrigin?.y ?? 0}px) scale(${1 / zoom})`,
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                height: rect.height,
               }}
             />
-          </div>
-        ) : null}
-      </div>
+          ))}
+          <div
+            className="st-dag__minimap-viewport"
+            data-testid="st-dag-minimap-viewport"
+            style={viewportStyle}
+            onClick={(event) => event.stopPropagation()}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onLostPointerCapture={() => {
+              isDraggingRef.current = false;
+            }}
+          />
+        </div>
+      ) : (
+        <div className="st-dag__minimap-empty" data-testid="st-dag-minimap-empty">
+          暂无布局
+        </div>
+      )}
     </div>
   );
 }

@@ -1,232 +1,367 @@
-# dag-flow
+# st-dag
 
-`dag-flow` 是一个基于 React 的交互式 DAG 画布组件库。节点用 `nodes` 描述，串行与并行拓扑用嵌套的 `flow` 表达；画布基于 `node.position` 渲染节点并自动生成连线，同时提供显式布局、自定义节点、状态管理、拖动与选择、平移缩放、视图适配、MiniMap 和 NodeToolbar。
+`st-dag` 是一个 React 正交画布，只接受单源单汇、可平面、可分解为串行链与一层并行组的串并联 stDAG。节点与边是唯一数据源；画布默认执行 st-planar 校验和分层正交布局，并只渲染通过几何认证的结果。
+
+- 内置平面性检查与 `G + (s, t)` 可平面校验
+- 分层正交布局，输出节点坐标、边路由、端口与几何指标
+- 固定正交连线、圆角、平移缩放、fitView、节点选择
+- 外部拖入插入、链式节点移动、失败回滚
+- 内置串并联布局分解，渲染效果与旧版流程画布的中央主干/分叉汇合一致
+
+## 安装
+
+```bash
+pnpm add st-dag
+```
+
+```tsx
+import { StDag } from "st-dag";
+import "st-dag/style.css";
+```
 
 ## 快速开始
 
 ```tsx
-import { DagFlow } from "dag-flow";
-import "dag-flow/style.css";
+import { StDag } from "st-dag";
+import "st-dag/style.css";
 
 const nodes = [
-  { id: "start", position: { x: 0, y: 0 }, data: { label: "发起申请" } },
-  { id: "approve", position: { x: 300, y: 0 }, data: { label: "部门审批" } },
-  { id: "exec", position: { x: 600, y: 0 }, data: { label: "执行" } },
+  { id: "start", data: { label: "开始" } },
+  { id: "a", data: { label: "处理 A" } },
+  { id: "b", data: { label: "处理 B" } },
+  { id: "end", data: { label: "结束" } },
+];
+
+const edges = [
+  { source: "start", target: "a" },
+  { source: "start", target: "b" },
+  { source: "a", target: "end" },
+  { source: "b", target: "end" },
 ];
 
 export default function App() {
-  return <DagFlow nodes={nodes} flow={["start", "approve", "exec"]} fitView />;
+  return <StDag nodes={nodes} edges={edges} fitView style={{ height: 560 }} />;
 }
 ```
 
 ## 数据模型
 
-`flow` 的元素为节点 ID 或并行路径组：
-
 ```ts
-const flow = ["start", [["approve-a"], ["approve-b1", "approve-b2"]], "exec"];
+interface StDagNode<T = Record<string, unknown>> {
+  id: string;
+  type?: string;
+  data?: T;
+  /** 可选；缺省由渲染层测量 */
+  width?: number;
+  height?: number;
+}
+
+interface StDagEdge<T = Record<string, unknown>> {
+  /** 缺省为 `${source}->${target}` */
+  id?: string;
+  source: string;
+  target: string;
+  data?: T;
+}
 ```
 
-`node.position` 是节点渲染、边锚点、MiniMap、NodeToolbar 和 `fitView` 的共同坐标。公共输入可省略该字段，画布会补为 `{ x: 0, y: 0 }`；拖动和布局结果均更新同一个字段。
+`StDag` 会在以下阶段拒绝非法输入，并返回结构化诊断：
 
-节点集合与嵌套 `flow` 共同描述一个 DAG。需要同时改变两者时，使用一次 `setDAG()` 原子更新，不提供独立的实例 `setNodes()` 或 `setFlow()`。
+1. 节点/边 id、端点、自环、重复边等结构约束；
+2. 有向无环；
+3. 恰好一个源节点和一个汇节点；
+4. 底层无向图可平面；
+5. 补上 `source -> sink` 后仍可平面（st-planar）；
+6. 可分解为串行链与一层并行组（无嵌套并行组/空并行路径）。
 
-`nodes` 与 `flow` 的节点 ID 必须完全一致且不能重复。画布会在初始数据、受控同步和 `setDAG()` 时校验该约束，避免节点无法渲染或测量。
-
-节点由单层 `.dag-flow__node` 容器渲染，并使用 `transform: translate(...)` 定位。未注册 `type` 时，默认节点只显示 `data.label`，不创建额外内容容器，也不提供默认视觉样式。
-
-## 受控状态
+非法图不会进入布局，画布显示错误卡片；可通过 `onInvalid` 获取完整 `StDagValidation`。
 
 ```tsx
-const { nodes, flow, setDAG, onNodesChange, onFlowChange } = useDAGState({
-  nodes: initialNodes,
-  flow: initialFlow,
+<StDag
+  nodes={nodes}
+  edges={edges}
+  onInvalid={(validation) => {
+    console.log(
+      validation.planar,
+      validation.stPlanar,
+      validation.layoutCompatible,
+      validation.violations,
+    );
+  }}
+  onLayoutStatus={(status) => {
+    // status.certified / status.reason / status.validation?.metrics
+  }}
+/>
+```
+
+## 唯一布局
+
+`stDagLayoutEngine` 是项目唯一布局：它先把 `nodes/edges` 分解为布局专用的串并联结构，再计算中央主干、分叉与汇合路由。布局结果必须通过 `validateOrthogonalLayout` 的最终几何验收才会渲染。
+
+| prop           | 默认值     | 说明                                         |
+| -------------- | ---------- | -------------------------------------------- |
+| `direction`    | `"LR"`     | `LR` / `RL` / `TB` / `BT`                    |
+| `rankGap`      | `160`      | 主轴连接段/相邻层间距                        |
+| `nodeGap`      | `16`       | 并行分支间距                                 |
+| `align`        | `"center"` | 并行组交叉轴对齐：`start` / `center` / `end` |
+| `layoutEngine` | 内置       | 同步或异步布局引擎                           |
+| `planarity`    | 内置       | 可注入的 `PlanarityChecker`                  |
+
+布局认证失败时不会降级为交叉布局：`onLayoutStatus` 会收到 `certified: false` 与原因，画布显示“布局未通过认证”。
+
+## 画布与实例方法
+
+画布支持滚轮缩放、拖拽平移、节点点击选择与 `fitView`。节点位置完全由布局引擎决定，不提供自由拖动。
+
+```tsx
+const ref = useRef<StDagHandle>(null);
+
+<StDag ref={ref} nodes={nodes} edges={edges} fitView />;
+
+ref.current?.fitView({ padding: 48 });
+ref.current?.getViewport();
+ref.current?.getGraph();
+ref.current?.getLayoutStatus();
+```
+
+| 方法                             | 说明                                      |
+| -------------------------------- | ----------------------------------------- |
+| `fitView(options?)`              | 适配当前认证布局                          |
+| `zoomIn()` / `zoomOut()`         | 围绕画布中心缩放                          |
+| `getViewport()`                  | 读取 `{ x, y, zoom }`                     |
+| `getGraph()`                     | 读取当前节点与边                          |
+| `getLayoutStatus()`              | 读取最近一次布局认证状态                  |
+| `getLayoutSnapshot()`            | 读取认证布局的 graph/positions/dimensions |
+| `insertNodeOnEdge(edgeId, node)` | 拆边插入节点，返回编辑事务结果            |
+| `moveNodeToEdge(nodeId, edgeId)` | 移动链式节点到目标边                      |
+
+## 编辑事务
+
+所有编辑都走「候选图 → 整图校验 → 布局认证 → 提交」。任一步失败时原图保持不变，返回值包含失败原因。
+
+```tsx
+const result = await ref.current?.insertNodeOnEdge("a->b", {
+  id: "new-node",
+  data: { label: "新节点" },
 });
 
-return (
-  <DagFlow nodes={nodes} flow={flow} onNodesChange={onNodesChange} onFlowChange={onFlowChange} />
-);
+if (!result?.ok) {
+  console.error(result?.code, result?.reason);
+}
 ```
 
-`nodesDraggable` 提供画布级拖动默认值，默认 `true`；节点的 `draggable` 存在时覆盖全局值。拖动通过 `onNodesChange` 发出带 `dragging` 的 position change，`applyNodeChanges()` 可直接写回坐标。
+`moveNodeToEdge` 只允许入度 = 出度 = 1 的链式节点；源、汇与分支节点会被拒绝。
 
-`direction` 控制所有节点统一的 Handle 和边端点，默认值为 `horizontal`：
+### 外部拖入
 
-- `horizontal`：左侧 target、右侧 source；
-- `vertical`：顶部 target、底部 source。
-
-该配置不控制布局算法。布局方向由传入的 `layoutEngine` 自行配置。
-
-## 非受控状态与 Hooks
-
-非受控使用时，`DagFlow` 通过 `defaultNodes` 和 `defaultFlow` 管理内部数据。需要在画布的同级组件或其他外层后代中使用 `useNodesInitialized()`、`useDAGInstance()`、`useNodes()` 等 hooks 时，用 `DagFlowProvider` 包裹画布和这些组件：
+`onExternalDrop` 在 drop 命中边时调用。返回节点后，画布执行插入事务；返回 `null` 取消。
 
 ```tsx
-function StatusPanel() {
-  const initialized = useNodesInitialized();
+<StDag
+  nodes={nodes}
+  edges={edges}
+  onExternalDrop={({ edgeId, dataTransfer }) => {
+    if (dataTransfer.getData("text/plain") !== "new-node") return null;
+    return { id: `node-${Date.now()}`, data: { label: "拖入节点" } };
+  }}
+/>
+```
+
+只有落在边的透明命中路径上才会触发插入；节点 id 重复、拆边后产生重复边或自环时自动回滚。
+
+## 附加组件
+
+内置 `Background`、`Controls`、`MiniMap`、`NodeToolbar` 等，均以 `children` 形式传入 `<StDag>`：
+
+```tsx
+import { Background, Controls, MiniMap, StDag } from "st-dag";
+
+<StDag nodes={nodes} edges={edges} fitView>
+  <Background variant="dots" gap={20} />
+  <Controls />
+  <MiniMap />
+</StDag>;
+```
+
+- `Background`：`dots` 或 `grid`，随视口平移缩放。
+- `Controls`：缩放/适配视口按钮，`position` 可改。
+- `MiniMap`：缩略图，绘制节点与当前视口，点击可平移定位。
+- `NodeToolbar`：按 `selectedNodeId` 或显式 `nodeId` 定位到节点附近，支持 top/right/bottom/left 与 start/center/end 对齐；内容不随画布缩放。
+- `ControlButton`：可放进 `Controls` 的自定义按钮，复用控制按钮样式。
+- `OverlayPortal`：挂载到画布覆盖层，不随平移/缩放。
+- `ViewportPortal`：挂载到画布视口层，随平移/缩放。
+- 自定义覆盖层可通过 `useStDagContext()` 读取 `viewport`、`canvasSize`、`selectedNodeId`、`fitView`、`zoomIn`、`zoomOut`、`getLayoutSnapshot` 等能力。
+
+## Provider 与 hooks
+
+`StDag` 可以独立使用，也可以放在 `StDagProvider` 内；兄弟组件或 `children` 中可通过 hooks 读取画布状态和实例方法。
+
+```tsx
+import { StDag, StDagProvider, useEdges, useNodes, useStDag } from "st-dag";
+
+function Inspector() {
   const nodes = useNodes();
-  return <span>{initialized ? `${nodes.length} 个节点已就绪` : "正在测量"}</span>;
-}
+  const edges = useEdges();
+  const dag = useStDag();
 
-function App() {
   return (
-    <DagFlowProvider>
-      <DagFlow defaultNodes={initialNodes} defaultFlow={initialFlow} />
-      <StatusPanel />
-    </DagFlowProvider>
+    <div>
+      <span>
+        {nodes.length} 个节点 / {edges.length} 条边
+      </span>
+      <button onClick={() => dag.fitView()}>适配视口</button>
+    </div>
   );
 }
+
+<StDagProvider>
+  <StDag nodes={nodes} edges={edges} />
+  <Inspector />
+</StDagProvider>;
 ```
 
-`DagFlow` 会复用外层 `DagFlowProvider` 的 store，不会创建第二份状态。hook 组件直接作为 `DagFlow` 的 `children` 时，本身已位于画布 Provider 内，无需再包一层 `DagFlowProvider`。
-
-`useDAGHistory()` 提供当前画布的撤销、重做和清空历史操作，以及对应的可用状态和历史数量：
+也可以直接写在 `StDag` 的 `children` 中，无需外层 Provider：
 
 ```tsx
-const { canUndo, canRedo, undo, redo, clearHistory } = useDAGHistory();
+<StDag nodes={nodes} edges={edges}>
+  <Inspector />
+</StDag>
 ```
 
-## 自动布局与显式布局
+可用 hooks：
 
-`autoLayout` 默认为 `true`。节点完成测量后，画布会自动执行一次布局；节点增删或 `flow` 变化后，画布会再次布局并通过 `onNodesChange` 发出 position changes。自动布局不调用 `fitView()`，不会修改当前 viewport，也不会增加撤销历史。
+- `useStDag()`：实例 facade，含 `fitView`、`zoomIn`、`zoomOut`、`getGraph`、`getNodes`、`getNode`、`getEdges`、`getEdge`、`selectNode`、`clearSelection`、`insertNodeOnEdge`、`moveNodeToEdge` 等。
+- `useNodes()` / `useNode(id)`：带 `position`、`selected` 的节点。
+- `useEdges()` / `useEdge(id)`：当前边。
+- `useViewport()`：当前 `{ x, y, zoom }`。
+- `useSelection()`：当前选中节点。
+- `useNodesInitialized()`：节点是否已测量/可布局。
+- `useLayoutStatus()`：最近一次布局认证状态。
 
-`fitView` 只在首次自动布局完成后生效。后续如需重新适配视口，应显式调用实例的 `fitView()`。
+一个 `StDagProvider` 对应一个画布实例；多个画布请分别包裹。
 
-已有坐标需要保持不变，或需要完全控制布局时，可关闭自动布局：
+## 受控与非受控
+
+`nodes` / `edges` 引用变化时，画布会用新数组覆盖内部图；引用保持不变时，编辑只更新画布内部状态，并通过 `onGraphChange` 通知外部。
 
 ```tsx
-<DagFlow autoLayout={false} nodes={nodes} flow={flow} />
+const [graph, setGraph] = useState({ nodes, edges });
+
+<StDag
+  nodes={graph.nodes}
+  edges={graph.edges}
+  onGraphChange={setGraph} // 受控：写回
+/>;
 ```
 
-关闭自动布局后，仍可通过 `layout()` 进行一次纯计算。`layout()` 读取最新已提交的 DAG 和节点尺寸，返回包含完整坐标的 DAG 数据，不修改画布状态，也不触发 `onNodesChange`。
+不写回 `onGraphChange` 时即为非受控用法；需要恢复初始数据时，传入新的数组引用即可。
+
+## 自定义节点
 
 ```tsx
-const instance = useDAGInstance();
+import type { StDagNodeProps, StDagNodeTypes } from "st-dag";
 
-async function handleLayout() {
-  setDAG(await instance.layout());
+function CardNode({ id, data, selected }: StDagNodeProps) {
+  return <div>{typeof data.label === "string" ? data.label : id}</div>;
 }
 
-<button onClick={handleLayout}>重新布局</button>;
-<button onClick={() => instance.fitView()}>适配视口</button>;
+const nodeTypes: StDagNodeTypes = { card: CardNode };
+
+<StDag nodes={nodes} edges={edges} nodeTypes={nodeTypes} />;
 ```
 
-`layoutEngine` 是行为依赖，不进入 store。自动布局和显式布局均使用该引擎，算法配置由工厂闭包持有：
+未注册 `type` 时使用默认节点，渲染 `data.label`；缺少 `label` 时显示节点 id。节点尺寸由 `ResizeObserver` 测量，也可以直接在节点数据里提供 `width` / `height`。
+
+外层 `NodeWrapper` 统一承载定位与交互状态：class 为 `st-dag__node st-dag__node--<type>`（`type` 缺省为 `default`），并暴露 `data-selected` / `:hover` / `:active` / `:focus-visible`。wrapper 上的状态样式只做不改变盒子尺寸的反馈（如 `outline`、`box-shadow`、`border-color`，不改 `border-width`）。
+
+自定义节点只负责自身内容与盒子样式；需要响应状态时，可用 `selected` prop，或用 `.st-dag__node--<type>[data-selected="true"] > ...` 等选择器。内置节点的默认盒子样式作用于 `.st-dag__node--default|source|target > div:not(.st-dag__handle)`，不引入额外 class。
+
+## 结构要求
+
+`nodes/edges` 必须是 **可布局的两端串并联 stDAG**：单源单汇、可平面、可分解为串行链与一层并行组的组合。画布内部构建布局专用的串并联分解，并使用唯一的主干/分叉/汇合布局，不需要额外传入布局结构或布局引擎。
 
 ```tsx
-const engine = createDefaultLayoutEngine({ hGap: 160, vGap: 16 });
-<DagFlow layoutEngine={engine} />;
+const nodes = ["Start", "A", "B1", "B2-1", "B2-2", "B3", "C", "End"].map((id) => ({
+  id,
+  data: { label: id },
+}));
+
+const edges = [
+  { source: "Start", target: "A" },
+  { source: "A", target: "B1" },
+  { source: "A", target: "B2-1" },
+  { source: "B2-1", target: "B2-2" },
+  { source: "A", target: "B3" },
+  { source: "B1", target: "C" },
+  { source: "B2-2", target: "C" },
+  { source: "B3", target: "C" },
+  { source: "C", target: "End" },
+];
+
+<StDag nodes={nodes} edges={edges} />;
 ```
 
-默认布局把 `hGap` 解释为一段连线的长度。并行组会在节点前后分别保留分叉、汇合段；连续并行组之间还会保留一段主干。所有分支从同一点展开，并在最长路径之后汇合，较短路径会延伸到该汇合点。
+不是串并联结构、包含嵌套并行组或空并行路径的图，即使可平面也会被 `validateStDag` 以 `not-layout-compatible` 拒绝。`LR` / `RL` / `TB` / `BT` 都基于同一套主干布局，通过坐标镜像/转置实现。
 
-主干的交叉轴坐标固定为 `0`。从左到右布局时，分支沿固定水平主干的上下两侧扩展；从上到下布局时，分支沿固定垂直主干的左右两侧扩展。垂直布局需要同时配置节点 Handle 方向和布局引擎方向：
+## 样式
 
-```tsx
-const engine = createDefaultLayoutEngine({ direction: "vertical" });
-<DagFlow direction="vertical" layoutEngine={engine} />;
-```
-
-自定义布局引擎接收 `{ nodes, flow, dimensions }`，返回 `{ positions }`，可同步或异步执行。
-
-## NodeToolbar
-
-NodeToolbar 可在自定义节点内部省略 `nodeId`，也可指定单个或多个节点：
-
-```tsx
-function CustomNode() {
-  return (
-    <>
-      <NodeToolbar position={Position.Top} align="center" offset={10}>
-        <button>编辑</button>
-      </NodeToolbar>
-      <div>节点内容</div>
-    </>
-  );
-}
-```
-
-工具栏支持 `Top`、`Right`、`Bottom`、`Left` 四个方向，不随画布缩放；多个画布分别使用自身 renderer 作为 Portal 目标。
-
-`OverlayPortal` 将附加内容挂载到画布覆盖层，内容不随画布平移和缩放；`ViewportPortal` 将内容挂载到画布坐标系，内容随画布平移和缩放：
-
-```tsx
-<ViewportPortal>
-  <div style={{ position: "absolute", transform: "translate(100px, 100px)" }}>[100, 100]</div>
-</ViewportPortal>
-```
-
-Portal 宿主不接收指针事件；需要交互的内容可自行设置 `pointerEvents: "auto"`。
-
-连线颜色和宽度通过 `.dag-flow` CSS 变量定制：
+样式从 `st-dag/style.css` 引入。根类名为 `.st-dag`，颜色、线宽、节点边框等由 CSS 变量驱动：
 
 ```css
-.dag-flow {
-  --dag-flow-edge-stroke: #1677ff;
-  --dag-flow-edge-stroke-width: 3;
+.st-dag {
+  --st-dag-background: #fafafa;
+  --st-dag-edge-stroke: #94a3b8;
+  --st-dag-edge-stroke-width: 1.5;
+  --st-dag-edge-stroke-hover: #475569;
+  --st-dag-edge-stroke-drop-target: #2563eb;
+  --st-dag-node-border: #d4d4d8;
+  --st-dag-node-border-selected: #2563eb;
+  --st-dag-node-radius: 6px;
 }
 ```
 
-## 边状态
-
-`edgeStates` 按逻辑边 id 为单条边设置状态，不写入 `flow` 或节点数据：
+边状态通过 `edgeStates` 按逻辑边 id 设置，会映射为 `data-edge-state`：
 
 ```tsx
-import { computeDagEdges, DagFlow } from "dag-flow";
-
-// 示例：按来源节点状态映射到出边
-const edgeStates = Object.fromEntries(
-  computeDagEdges(flow).map((edge) => [edge.id, nodeStatus[edge.source] ?? "default"]),
-);
-
-<DagFlow flow={flow} nodes={nodes} edgeStates={edgeStates} />;
+<StDag nodes={nodes} edges={edges} edgeStates={{ "a->b": "success" }} />
 ```
 
-逻辑边 id 由 `getEdgeId(source, target)` 生成，当前格式为 `source->target`；自行拼 key 时使用该函数。
+内置状态 `primary` / `success` / `error` / `warning` / `processing` / `default` 对应 `--st-dag-edge-stroke-*` 变量，也可用自定义状态名在 CSS 中覆盖。
 
-内置状态复用 `StatusColor`：`primary`、`success`、`error`、`warning`、`processing`、`default`。map 值也可以是任意自定义字符串；未出现在 map 中的边使用 `default`。内置状态和自定义状态都可通过 CSS 覆盖：
+常用选择器：
 
-```css
-.dag-flow {
-  --dag-flow-edge-stroke-success: #52c41a;
-}
+- `.st-dag__viewport`、`.st-dag__edges`、`.st-dag__nodes`
+- `.st-dag__edge[data-edge-id="a->b"]`、`.st-dag__edge-path`
+- `.st-dag__node.st-dag__node--<type>`、`.st-dag__node[data-node-id="a"][data-selected="true"]`
 
-.dag-flow__edge[data-edge-state="retrying"] .dag-flow__edge-path {
-  stroke: #722ed1;
-  stroke-dasharray: 6 4;
-}
+`extractCanvasGeometry(root)` 可以从最终 DOM/SVG 提取节点框、边路由与描边宽度，再交给 `validateOrthogonalLayout` 做独立几何验收。
 
-.dag-flow__edge[data-edge-id="a->b"] .dag-flow__edge-path {
-  stroke-width: 3;
-}
-```
+## 公共导出
 
-每条逻辑边有独立 path，但共享主干和分叉/汇合段仍与相邻边重叠，重叠处后绘制的边可见。绘制顺序为普通状态 → `error` → `default`，因此共享主干默认保持灰色；首尾并行组的孤立分叉/汇合段也使用 `default` 样式。
+- 组件：`StDag`（默认导出与命名导出同名）、`StDagProvider`
+- 布局：`stDagLayoutEngine`、`createStDagLayoutEngine`
+- 校验：`validateStDag`、`createPlanarityChecker`、`validateOrthogonalLayout`
+- DOM 几何：`extractCanvasGeometry`、`parseOrthogonalPath`、`normalizeViewportPoint`、`parseEdgeId`、`flattenQuadraticBezier`
+- Hooks：`useStDag`、`useNodes`、`useNode`、`useEdges`、`useEdge`、`useViewport`、`useSelection`、`useNodesInitialized`、`useLayoutStatus`
+- 编辑：`insertNodeOnEdge`、`moveNodeToEdge`
+- 附加组件：`Controls`、`ControlButton`、`Background`、`MiniMap`、`NodeToolbar`、`OverlayPortal`、`ViewportPortal`、`useStDagContext`
+- 类型：`StDagProps`、`StDagHandle`、`StDagProviderProps`、`StDagNodeProps`、`StDagNodeTypes`、`StDagEdgeStates`、`StDagNode`、`StDagEdge`、`StDagGraph`、`StDagValidation`、`StDagLayoutStatus`、`StDagLayoutSnapshot` 等
 
-## API 概览
+## 限制
 
-- 实例：`getDAG`、`getNodes`、`getNode`、`getFlow`、`setDAG`、`updateNode`、`updateNodeData`、`deleteNode`、`deleteNodes`、`selectNode`、`clearSelection`、`fitView`、`zoomIn`、`zoomOut`、`zoomTo`、`setViewport`、`getViewport`、`layout`
-- Hooks：`useDAGState`、`useDAGInstance`、`useDAGHistory`、`useNodesInitialized`、`useNodes`、`useFlow`、`useNodeId`、`useViewport`
-- 附加组件：`Controls`、`MiniMap`、`Background`、`NodeToolbar`、`OverlayPortal`、`ViewportPortal`
-- 拓扑工具：`Flow`、`applyNodeChanges`、`computeDagEdges`、`getEdgeId`
-
-## TODO
-
-- **状态架构：按变更频率拆分 Context**
-  当前所有画布状态共用一套 `CanvasProvider` store，静态配置（`nodeTypes`、`layoutEngine`、交互开关）与高频状态（`transform`、`selectedNodes`、`connectingEdge`、节点测量）走同一个订阅入口。计划拆成多套 Context：静态配置、低频业务数据（`nodes`/`flow`）和高频交互状态分别提供，组件只订阅自己需要的部分，缩小重渲染范围。
-
-- **边状态：需要时再增加 resolver**
-  当前只支持 `edgeStates` map。如果后续需要从节点状态自动推导边状态，再增加 `getEdgeState` resolver；优先级为 `edgeStates` > `getEdgeState` > `default`。
-
-- **CSS 变量前缀：缩短为 `--df-`**
-  当前公开变量统一使用 `--dag-flow-` 前缀（如 `--dag-flow-edge-stroke`、`--dag-flow-node-border`），名称偏长。计划统一改为 `--df-`（如 `--df-edge-stroke`、`--df-node-border`）。该变更会改变使用方覆盖样式的写法，属于破坏性变更，需要同步更新文档和示例。
+- 只接受单源单汇、可平面的 stDAG；普通 DAG、多源多汇、非平面图会被拒绝。
+- 不提供自由 2D 拖动、任意摆放或增量布局；节点位置由布局引擎与编辑事务决定。
+- 只支持可分解为串行链与一层并行组的串并联 stDAG；其他结构会被拒绝，不存在第二套布局 fallback。
+- 几何提取不支持 path/SVG 自身的 `transform` 或 `viewBox`。
 
 ## 开发
 
 ```bash
 vp install
-vp run playground#dev
 vp check
-vp test
+vp test run
+vp run playground#build
 vp pack
 ```
+
+playground 覆盖基础布局、复杂串并联结构、方向、间距对齐、自定义节点、外部插入/链式移动、非法图诊断、附加组件与 Provider + Hooks。

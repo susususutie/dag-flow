@@ -273,7 +273,7 @@ importers:
 
   playground:
     dependencies:
-      dag-flow:
+      st-dag:
         specifier: workspace:^0.0.0
         version: link:..
       react:

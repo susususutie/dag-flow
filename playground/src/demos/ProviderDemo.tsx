@@ -1,74 +1,61 @@
-import { useCallback, useRef, useState } from "react";
-import { DagFlow, DagFlowProvider, useDAGState } from "dag-flow";
-import { BASIC_FLOW, BASIC_NODES, nodeTypes } from "./shared.tsx";
+import {
+  StDag,
+  StDagProvider,
+  useEdges,
+  useLayoutStatus,
+  useNodes,
+  useNodesInitialized,
+  useSelection,
+  useStDag,
+} from "st-dag";
+import { BASIC_GRAPH, Hint } from "./shared.tsx";
 
-/** 外层 Provider 共享 store，DagFlow 通过 useDAGState 提供的 nodes/flow 受控 */
-export default function ProviderDemo() {
+function Inspector() {
+  const nodes = useNodes();
+  const edges = useEdges();
+  const selection = useSelection();
+  const initialized = useNodesInitialized();
+  const status = useLayoutStatus();
+  const dag = useStDag();
+  const selectedLabel = typeof selection?.data?.label === "string" ? selection?.data?.label : null;
+
   return (
-    <DagFlowProvider>
-      <Scene />
-    </DagFlowProvider>
+    <div className="demo-panel">
+      <div className="demo-panel-row">
+        <span>节点 {nodes.length}</span>
+        <span>边 {edges.length}</span>
+        <span>{initialized ? "已测量" : "测量中"}</span>
+        <span>{status?.certified ? "认证通过" : "未认证"}</span>
+      </div>
+      <div className="demo-panel-row">
+        <span>选中：{selectedLabel ?? "无"}</span>
+        <button type="button" onClick={() => dag.fitView()}>
+          从 useStDag().fitView()
+        </button>
+      </div>
+    </div>
   );
 }
 
-function Scene() {
-  const { nodes, flow, onNodesChange, onFlowChange, setDAG } = useDAGState({
-    nodes: BASIC_NODES,
-    flow: BASIC_FLOW,
-  });
-  const [logs, setLogs] = useState<string[]>([]);
-  const nextNodeNumber = useRef(1);
-
-  const record = useCallback((message: string) => {
-    setLogs((prev) => [message, ...prev].slice(0, 6));
-  }, []);
-
-  const addNode = useCallback(() => {
-    const id = `extra-${nextNodeNumber.current++}`;
-    setDAG((current) => ({
-      nodes: [...current.nodes, { id, position: { x: 1550, y: 56 }, data: { label: id } }],
-      flow: [...current.flow, id],
-    }));
-    record(`setDAG 追加 ${id}`);
-  }, [record, setDAG]);
-
-  const reset = useCallback(() => {
-    setDAG({ nodes: BASIC_NODES, flow: BASIC_FLOW });
-    record("setDAG 重置为初始数据");
-  }, [record, setDAG]);
-
+/** Provider + hooks：画布与外层检查器共享同一份状态 */
+export default function ProviderDemo() {
   return (
-    <div className="demo-controlled">
-      <div className="demo-canvas">
-        <DagFlow
-          nodes={nodes}
-          flow={flow}
-          nodeTypes={nodeTypes}
-          onNodesChange={(changes) => {
-            onNodesChange(changes);
-            record(`onNodesChange: ${changes.length} 条`);
-          }}
-          onFlowChange={(nextFlow) => {
-            onFlowChange(nextFlow);
-            record("onFlowChange");
-          }}
-          fitView
-          fitViewOptions={{ padding: 40 }}
-        />
-      </div>
-      <aside className="demo-panel">
-        <h3>useDAGState 操作</h3>
-        <button onClick={addNode}>追加节点</button>
-        <button onClick={reset}>重置数据</button>
-        <h3>当前拓扑</h3>
-        <div className="demo-flow-json">{JSON.stringify(flow)}</div>
-        <h3>日志</h3>
-        <ul className="demo-log">
-          {logs.map((log, index) => (
-            <li key={`${index}-${log}`}>{log}</li>
-          ))}
-        </ul>
-      </aside>
+    <div className="demo-scene">
+      <StDagProvider>
+        <div className="demo-canvas">
+          <StDag
+            nodes={BASIC_GRAPH.nodes}
+            edges={BASIC_GRAPH.edges}
+            fitView
+            style={{ height: "100%" }}
+          />
+        </div>
+        <Inspector />
+      </StDagProvider>
+      <Hint>
+        外层 Inspector 通过 useNodes/useEdges/useSelection/useStDag 读取同一画布状态； 直接使用
+        StDag 时也会自动创建内部 Provider，hooks 可写在 children 中。
+      </Hint>
     </div>
   );
 }

@@ -1,96 +1,116 @@
-import { useMemo } from "react";
-import type { CSSProperties } from "react";
-import useCanvasState from "../hooks/useCanvasState.ts";
-import useCanvasTransform from "../hooks/useCanvasTransform.ts";
-import useCanvasDispatch from "../hooks/useCanvasDispatch.ts";
-import useDAGInstance from "../hooks/useDAGInstance.ts";
-import type { PanelPosition } from "../types/index.ts";
+import type { ReactNode } from "react";
+import type { StDagPanelPosition } from "../types/canvas.ts";
+import { useStDagContext } from "../contexts/StDagContext.tsx";
+import ControlButton from "./ControlButton.tsx";
 
 export interface ControlsProps {
-  /** 是否显示当前缩放百分比文本，默认 true */
+  /** 画布内停靠位置，默认 "bottom-left" */
+  position?: StDagPanelPosition;
+  /** 是否显示缩放按钮，默认 true */
   showZoom?: boolean;
-  /** 缩放步进百分比，默认 10 */
+  /** 缩放步进百分比；传入时按固定百分比步进，不传时复用 context 的 zoomIn/zoomOut */
   zoomStep?: number;
-  /**
-   * 画布内停靠位置（绝对定位），默认 "top-left"；
-   * "none" 不做定位，由外部容器（如自定义 div）负责布局。
-   */
-  position?: PanelPosition;
+  /** 是否显示适配视口按钮，默认 true */
+  showFitView?: boolean;
+  /** 按钮布局方向，默认 "vertical" */
+  orientation?: "horizontal" | "vertical";
+  /** 额外按钮（如 ControlButton） */
+  children?: ReactNode;
 }
 
-const POSITION_OFFSET: Record<PanelPosition, CSSProperties> = {
-  "top-left": { top: 16, left: 16 },
-  "top-right": { top: 16, right: 16 },
-  "bottom-left": { bottom: 16, left: 16 },
-  "bottom-right": { bottom: 16, right: 16 },
-  none: {},
-};
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
 
-/**
- * 缩放控制按钮组（对齐 React Flow Controls）。
- * 按钮禁用态对齐全局缩放边界（minZoom/maxZoom），与 reducer 的缩放 clamp 保持一致。
- */
-export default function Controls(props: ControlsProps) {
-  const { showZoom = true, zoomStep = 10, position = "top-left" } = props;
-  const state = useCanvasState();
-  const transform = useCanvasTransform();
-  const dispatch = useCanvasDispatch();
-  const dagInstance = useDAGInstance();
-  const zoom = transform.zoom;
-  const scalePercent = Math.round(zoom * 100);
-  const minPercent = Math.round(state.minZoom * 100);
-  const maxPercent = Math.round(state.maxZoom * 100);
+/** 缩放控制按钮组：围绕画布中心放大/缩小，或适配当前认证布局 */
+export default function Controls({
+  position = "bottom-left",
+  showZoom = true,
+  zoomStep,
+  showFitView = true,
+  orientation = "vertical",
+  children,
+}: ControlsProps) {
+  const { viewport, canvasSize, minZoom, maxZoom, setViewport, fitView, zoomIn, zoomOut } =
+    useStDagContext();
+
+  const scalePercent = Math.round(viewport.zoom * 100);
+  const minPercent = Math.round(minZoom * 100);
+  const maxPercent = Math.round(maxZoom * 100);
 
   const zoomTo = (percent: number) => {
-    const clamped = Math.max(state.minZoom, Math.min(state.maxZoom, percent / 100));
-    dispatch({ type: "SET_TRANSFORM", payload: { zoom: clamped } });
+    const nextZoom = clamp(percent / 100, minZoom, maxZoom);
+    if (nextZoom === viewport.zoom) return;
+    const centerX = canvasSize.width / 2;
+    const centerY = canvasSize.height / 2;
+    const scale = nextZoom / viewport.zoom;
+    setViewport({
+      zoom: nextZoom,
+      x: centerX - (centerX - viewport.x) * scale,
+      y: centerY - (centerY - viewport.y) * scale,
+    });
   };
 
-  const wrapperStyle = useMemo<CSSProperties>(
-    () => ({
-      ...POSITION_OFFSET[position],
-      ...(position === "none" ? {} : { position: "absolute", zIndex: 30 }),
-    }),
-    [position],
-  );
+  const atMin = scalePercent <= minPercent;
+  const atMax = scalePercent >= maxPercent;
 
   return (
-    <div className="dag-flow-controls" style={wrapperStyle} data-testid="controls">
-      <button
-        type="button"
-        aria-label="zoom-out"
-        className={`dag-flow-controls__button${
-          scalePercent <= minPercent ? " dag-flow-controls__button--disabled" : ""
-        }`}
-        disabled={scalePercent <= minPercent}
-        onClick={() => zoomTo(scalePercent - zoomStep)}
-      >
-        −
-      </button>
+    <div
+      className="st-dag__controls"
+      data-position={position}
+      data-orientation={orientation}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
+    >
       {showZoom && (
-        <div className="dag-flow-controls__zoom" data-testid="controls-zoom">
-          {scalePercent}%
-        </div>
+        <>
+          <ControlButton
+            title="放大"
+            disabled={atMax}
+            onClick={() => (zoomStep === undefined ? zoomIn() : zoomTo(scalePercent + zoomStep))}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path
+                d="M8 3v10M3 8h10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </ControlButton>
+          <ControlButton
+            title="缩小"
+            disabled={atMin}
+            onClick={() => (zoomStep === undefined ? zoomOut() : zoomTo(scalePercent - zoomStep))}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path
+                d="M3 8h10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </ControlButton>
+        </>
       )}
-      <button
-        type="button"
-        aria-label="zoom-in"
-        className={`dag-flow-controls__button${
-          scalePercent >= maxPercent ? " dag-flow-controls__button--disabled" : ""
-        }`}
-        disabled={scalePercent >= maxPercent}
-        onClick={() => zoomTo(scalePercent + zoomStep)}
-      >
-        +
-      </button>
-      <button
-        type="button"
-        aria-label="fit-view"
-        className="dag-flow-controls__button"
-        onClick={() => dagInstance.fitView()}
-      >
-        ⤢
-      </button>
+      {showFitView && (
+        <ControlButton title="适配视口" onClick={() => fitView()}>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path
+              d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </ControlButton>
+      )}
+      {children}
     </div>
   );
 }

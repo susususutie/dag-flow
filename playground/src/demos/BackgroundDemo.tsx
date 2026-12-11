@@ -1,72 +1,61 @@
 import { useState } from "react";
-import { DagFlow, Background } from "dag-flow";
-import { BASIC_FLOW, BASIC_NODES, nodeTypes } from "./shared.tsx";
+import { Background, StDag } from "st-dag";
+import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
 
-/** Background：backgroundColor / color / size / radius 点阵背景配置 */
+/** Background：点阵/网格背景，随视口平移缩放 */
 export default function BackgroundDemo() {
-  const [size, setSize] = useState(20);
-  const [radius, setRadius] = useState(1);
-  const [color, setColor] = useState("#1890ff33");
-  const [bgColor, setBgColor] = useState("#fafafa");
-
-  const colors = [
-    { name: "蓝", value: "#1890ff33" },
-    { name: "绿", value: "#52c41a33" },
-    { name: "灰", value: "#e0e0e0cc" },
-    { name: "红", value: "#ff4d4f33" },
-  ];
+  const [variant, setVariant] = useState<"dots" | "grid">("dots");
+  const [gap, setGap] = useState(20);
+  const [size, setSize] = useState(1);
 
   return (
     <div className="demo-scene">
-      <div className="demo-controls">
-        <label>
-          size
+      <Toolbar>
+        <label className="demo-toolbar-label">
+          variant
+          <select value={variant} onChange={(e) => setVariant(e.target.value as "dots" | "grid")}>
+            <option value="dots">dots</option>
+            <option value="grid">grid</option>
+          </select>
+        </label>
+        <label className="demo-toolbar-label">
+          gap
           <input
             type="range"
             min={8}
             max={48}
+            value={gap}
+            onChange={(e) => setGap(Number(e.target.value))}
+          />
+          {gap}
+        </label>
+        <label className="demo-toolbar-label">
+          size
+          <input
+            type="range"
+            min={0.5}
+            max={4}
+            step={0.5}
             value={size}
             onChange={(e) => setSize(Number(e.target.value))}
           />
-          <span className="demo-value">{size}px</span>
+          {size}
         </label>
-        <label>
-          radius
-          <input
-            type="range"
-            min={0}
-            max={4}
-            step={0.5}
-            value={radius}
-            onChange={(e) => setRadius(Number(e.target.value))}
-          />
-          <span className="demo-value">{radius}</span>
-        </label>
-        {colors.map((item) => (
-          <button
-            key={item.value}
-            className={color === item.value ? "demo-chip demo-chip--active" : "demo-chip"}
-            onClick={() => setColor(item.value)}
-          >
-            {item.name}点
-          </button>
-        ))}
-        <label>
-          背景色
-          <input type="color" value={bgColor} onChange={(e) => setBgColor(e.target.value)} />
-        </label>
-      </div>
+      </Toolbar>
       <div className="demo-canvas">
-        <DagFlow
-          defaultNodes={BASIC_NODES}
-          defaultFlow={BASIC_FLOW}
-          nodeTypes={nodeTypes}
+        <StDag
+          nodes={BASIC_GRAPH.nodes}
+          edges={BASIC_GRAPH.edges}
           fitView
-          fitViewOptions={{ padding: 40 }}
+          style={{ height: "100%" }}
         >
-          <Background size={size} radius={radius} color={color} backgroundColor={bgColor} />
-        </DagFlow>
+          <Background variant={variant} gap={gap} size={size} />
+        </StDag>
       </div>
+      <Hint>
+        <code>variant</code> 切换 dots/grid；<code>gap</code> 控制纹理间距；<code>size</code>{" "}
+        控制点半径或线宽（均为画布坐标，随缩放变化）。
+      </Hint>
     </div>
   );
 }

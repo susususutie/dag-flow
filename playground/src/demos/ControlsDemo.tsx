@@ -1,24 +1,48 @@
 import { useState } from "react";
-import { DagFlow, Controls } from "dag-flow";
-import { BASIC_FLOW, BASIC_NODES, nodeTypes } from "./shared.tsx";
+import { Background, ControlButton, Controls, StDag, type StDagPanelPosition } from "st-dag";
+import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
 
-/** Controls：showZoom / zoomStep 配置 */
+const POSITIONS: StDagPanelPosition[] = [
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+  "none",
+];
+
+/** Controls：缩放/适配按钮组 */
 export default function ControlsDemo() {
+  const [position, setPosition] = useState<StDagPanelPosition>("bottom-left");
   const [showZoom, setShowZoom] = useState(true);
   const [zoomStep, setZoomStep] = useState(10);
+  const [showFitView, setShowFitView] = useState(true);
+  const [orientation, setOrientation] = useState<"horizontal" | "vertical">("vertical");
 
   return (
     <div className="demo-scene">
-      <div className="demo-controls">
-        <label>
-          showZoom
+      <Toolbar>
+        <label className="demo-toolbar-label">
+          position
+          <select
+            value={position}
+            onChange={(e) => setPosition(e.target.value as StDagPanelPosition)}
+          >
+            {POSITIONS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="demo-toolbar-label">
           <input
             type="checkbox"
             checked={showZoom}
             onChange={(e) => setShowZoom(e.target.checked)}
           />
+          showZoom
         </label>
-        <label>
+        <label className="demo-toolbar-label">
           zoomStep
           <input
             type="range"
@@ -28,20 +52,55 @@ export default function ControlsDemo() {
             value={zoomStep}
             onChange={(e) => setZoomStep(Number(e.target.value))}
           />
-          <span className="demo-value">{zoomStep}%</span>
+          {zoomStep}%
         </label>
-      </div>
+        <label className="demo-toolbar-label">
+          <input
+            type="checkbox"
+            checked={showFitView}
+            onChange={(e) => setShowFitView(e.target.checked)}
+          />
+          showFitView
+        </label>
+        <label className="demo-toolbar-label">
+          orientation
+          <select
+            value={orientation}
+            onChange={(e) => setOrientation(e.target.value as "horizontal" | "vertical")}
+          >
+            <option value="vertical">vertical</option>
+            <option value="horizontal">horizontal</option>
+          </select>
+        </label>
+      </Toolbar>
       <div className="demo-canvas">
-        <DagFlow
-          defaultNodes={BASIC_NODES}
-          defaultFlow={BASIC_FLOW}
-          nodeTypes={nodeTypes}
+        <StDag
+          nodes={BASIC_GRAPH.nodes}
+          edges={BASIC_GRAPH.edges}
           fitView
-          fitViewOptions={{ padding: 40 }}
+          style={{ height: "100%" }}
         >
-          <Controls showZoom={showZoom} zoomStep={zoomStep} position="top-left" />
-        </DagFlow>
+          <Background variant="dots" />
+          <Controls
+            position={position}
+            showZoom={showZoom}
+            zoomStep={zoomStep}
+            showFitView={showFitView}
+            orientation={orientation}
+          >
+            <ControlButton title="自定义按钮" onClick={() => {}}>
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+              </svg>
+            </ControlButton>
+          </Controls>
+        </StDag>
       </div>
+      <Hint>
+        <code>position</code>/<code>showZoom</code>/<code>zoomStep</code>/<code>showFitView</code>/
+        <code>orientation</code> 控制内置按钮；<code>children</code> 可放入{" "}
+        <code>ControlButton</code> 添加自定义按钮。
+      </Hint>
     </div>
   );
 }

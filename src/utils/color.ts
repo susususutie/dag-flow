@@ -1,4 +1,5 @@
-import type { StatusColor } from "../types/index.ts";
+/** 内置状态色关键词（与 CSS 变量语义一致） */
+export type StatusColor = "primary" | "success" | "error" | "warning" | "processing" | "default";
 
 /**
  * 默认调色板（取自 antd v5 默认 token 的静态映射，零运行时依赖）。
