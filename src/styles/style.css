@@ -351,9 +351,12 @@
   border-right: 1px solid var(--st-dag-control-border);
 }
 
+.st-dag__controls[data-orientation="horizontal"] .st-dag__controls-button:last-child {
+  border-right: none;
+}
+
 .st-dag__controls-button:last-child {
   border-bottom: none;
-  border-right: none;
 }
 
 .st-dag__controls-button:hover {
