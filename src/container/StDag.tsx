@@ -40,7 +40,7 @@ import type { StDagGraph, StDagNode, StDagValidation } from "../types/st-dag.ts"
 import { stDagLayoutEngine } from "../utils/layout/default.ts";
 import { createPlanarityChecker } from "../utils/planarity.ts";
 import { validateStDag } from "../utils/validate.ts";
-import { findDropEdgeId } from "../utils/drag-drop.ts";
+import { findEdgeIdAt } from "../utils/edge-hit.ts";
 import {
   insertNodeOnEdge as insertNodeOnEdgeEdit,
   moveNodeToEdge as moveNodeToEdgeEdit,
@@ -628,7 +628,7 @@ function StDagInner({
   const handleDragOver = useCallback(
     (event: ReactDragEvent<HTMLDivElement>) => {
       event.preventDefault();
-      const edgeId = onExternalDropRef.current ? findDropEdgeId(event.target) : null;
+      const edgeId = onExternalDropRef.current ? findEdgeIdAt(event.target) : null;
       setDropTargetEdgeId((current) => (current === edgeId ? current : edgeId));
       if (event.dataTransfer) {
         event.dataTransfer.dropEffect = edgeId ? "copy" : "none";
@@ -650,7 +650,7 @@ function StDagInner({
 
       const handler = onExternalDropRef.current;
       if (!handler) return;
-      const edgeId = findDropEdgeId(event.target);
+      const edgeId = findEdgeIdAt(event.target);
       if (!edgeId) return;
 
       const { dataTransfer } = event;

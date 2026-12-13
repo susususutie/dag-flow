@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { StDagLayoutInput, StDagLayoutResult, StDagLayoutStatus } from "../../types/layout.ts";
 import type { PlanarityChecker, StDagEdge, StDagNode } from "../../types/st-dag.ts";
-import { findDropEdgeId } from "../../utils/drag-drop.ts";
+import { findEdgeIdAt } from "../../utils/edge-hit.ts";
 import StDag from "../StDag.tsx";
 import type { StDagHandle, StDagEditResult, StDagExternalDropParams } from "../../types/canvas.ts";
 
@@ -69,6 +69,38 @@ describe("StDag 渲染", () => {
       "success",
     );
     await waitFor(() => expect(onLayoutStatus).toHaveBeenCalledWith({ certified: true }));
+  });
+
+  it("悬停边临时置顶，离开后恢复原绘制顺序", async () => {
+    const { container } = render(
+      <StDag
+        nodes={nodes}
+        edges={edges}
+        layoutEngine={makeEngine()}
+        planarity={alwaysPlanar}
+        width={800}
+        height={400}
+      />,
+    );
+
+    await waitFor(() => expect(container.querySelector('[data-edge-id="s->a"]')).toBeTruthy());
+    const edgeOrder = () =>
+      Array.from(container.querySelectorAll("[data-edge-id]")).map((element) =>
+        element.getAttribute("data-edge-id"),
+      );
+    const group = container.querySelector<SVGGElement>('[data-edge-id="s->a"]');
+    const hit = group?.querySelector(".st-dag__edge-interaction");
+    if (!group || !hit) throw new Error("缺少 s->a 命中路径");
+
+    expect(edgeOrder()).toEqual(["s->a", "a->t"]);
+
+    fireEvent.pointerOver(hit);
+    await waitFor(() => expect(edgeOrder()).toEqual(["a->t", "s->a"]));
+    // 重排只移动 DOM 节点，不能重新挂载。
+    expect(container.querySelector('[data-edge-id="s->a"]')).toBe(group);
+
+    fireEvent.pointerOut(hit, { relatedTarget: screen.getByTestId("st-dag") });
+    await waitFor(() => expect(edgeOrder()).toEqual(["s->a", "a->t"]));
   });
 
   it("点击节点切换选中状态，点击空白清除", async () => {
@@ -426,7 +458,7 @@ describe("StDag 外部拖入", () => {
   });
 });
 
-describe("findDropEdgeId", () => {
+describe("findEdgeIdAt", () => {
   it("从子元素向上查找边 id，无命中返回 null", () => {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -436,10 +468,10 @@ describe("findDropEdgeId", () => {
     svg.appendChild(group);
     document.body.appendChild(svg);
 
-    expect(findDropEdgeId(path)).toBe("a->t");
-    expect(findDropEdgeId(svg)).toBeNull();
-    expect(findDropEdgeId(document.body)).toBeNull();
-    expect(findDropEdgeId(null)).toBeNull();
+    expect(findEdgeIdAt(path)).toBe("a->t");
+    expect(findEdgeIdAt(svg)).toBeNull();
+    expect(findEdgeIdAt(document.body)).toBeNull();
+    expect(findEdgeIdAt(null)).toBeNull();
 
     svg.remove();
   });

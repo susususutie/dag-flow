@@ -1,6 +1,11 @@
+import { useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import EdgeWrapper from "../components/EdgeWrapper.tsx";
 import type { StDagEdge } from "../types/st-dag.ts";
 import type { XYPosition } from "../types/general.ts";
+import { findEdgeIdAt } from "../utils/edge-hit.ts";
+import { orderEdgesForPaint } from "../utils/edge-order.ts";
+import { getEdgeId } from "../utils/editing.ts";
 import { getRoundedPath } from "../utils/paths.ts";
 
 interface EdgeRendererProps {
@@ -11,11 +16,13 @@ interface EdgeRendererProps {
   dropTargetEdgeId: string | null;
 }
 
-function edgeIdOf(edge: StDagEdge): string {
-  return edge.id ?? `${edge.source}->${edge.target}`;
+interface RenderableEdge {
+  id: string;
+  edge: StDagEdge;
+  points: XYPosition[];
 }
 
-/** 边渲染器：结构段 + 每条逻辑边的 EdgeWrapper。 */
+/** 边渲染器：结构段 + 按绘制顺序排列的每条逻辑边。 */
 export default function EdgeRenderer({
   edges,
   routes,
@@ -23,8 +30,30 @@ export default function EdgeRenderer({
   structuralRoutes,
   dropTargetEdgeId,
 }: EdgeRendererProps) {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  const renderable = edges.flatMap((edge): RenderableEdge[] => {
+    const id = getEdgeId(edge);
+    const points = routes.get(id);
+    return points && points.length >= 2 ? [{ id, edge, points }] : [];
+  });
+  const ordered = orderEdgesForPaint(renderable, hoveredId);
+
+  const handlePointerOver = (event: ReactPointerEvent<SVGSVGElement>) => {
+    setHoveredId(findEdgeIdAt(event.target));
+  };
+
+  const handlePointerOut = (event: ReactPointerEvent<SVGSVGElement>) => {
+    setHoveredId(findEdgeIdAt(event.relatedTarget));
+  };
+
   return (
-    <svg className="st-dag__edges" aria-hidden="true">
+    <svg
+      className="st-dag__edges"
+      aria-hidden="true"
+      onPointerOver={handlePointerOver}
+      onPointerOut={handlePointerOut}
+    >
       {structuralRoutes?.map((points, index) => (
         <path
           key={`structural-${index}`}
@@ -32,21 +61,16 @@ export default function EdgeRenderer({
           d={getRoundedPath(points)}
         />
       ))}
-      {edges.map((edge) => {
-        const id = edgeIdOf(edge);
-        const points = routes.get(id);
-        if (!points || points.length < 2) return null;
-        return (
-          <EdgeWrapper
-            key={id}
-            id={id}
-            edge={edge}
-            points={points}
-            state={edgeStates?.[id] ?? "default"}
-            dropTarget={dropTargetEdgeId === id}
-          />
-        );
-      })}
+      {ordered.map(({ id, edge, points }) => (
+        <EdgeWrapper
+          key={id}
+          id={id}
+          edge={edge}
+          points={points}
+          state={edgeStates?.[id] ?? "default"}
+          dropTarget={dropTargetEdgeId === id}
+        />
+      ))}
     </svg>
   );
 }

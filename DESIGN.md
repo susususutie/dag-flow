@@ -158,6 +158,7 @@
 - 边：每条逻辑边独立路由；正交折线；圆角；边样式由 CSS 变量与 `data-edge-id` 定制。
 - 固定视觉：不在 bezier/smoothstep/正交之间切换；圆角与描边由 CSS 变量控制。
 - 重叠策略：共线 overlap 单独统计；当前串并联数据的共享主干属于允许 overlap；crossing 必须为零。
+- 边叠压：SVG 无 z-index，绘制顺序 = `edges` 数组顺序；结构段固定最底层，悬停边临时置顶。
 - 结构路径与命中路径：可见结构段纳入校验；透明命中路径排除。
 - 叠加层：Controls、Background、MiniMap、NodeToolbar、OverlayPortal、ViewportPortal 由本包提供；它们读取视口/布局快照，不参与布局几何。
 
