@@ -104,6 +104,18 @@ export const BASIC_GRAPH = graph(
   [edge("s", "a"), edge("s", "b"), edge("a", "c"), edge("b", "c"), edge("c", "t")],
 );
 
+/** 画布层示例用的 DAG：显式尺寸，便于图坐标示例精确计算分组框 */
+export const PORTAL_GRAPH = graph(
+  [
+    { id: "s", type: "source", data: { label: "开始" }, width: 128, height: 40 },
+    { id: "a", data: { label: "审批 A" }, width: 128, height: 40 },
+    { id: "b", data: { label: "审批 B" }, width: 128, height: 40 },
+    { id: "c", data: { label: "汇合" }, width: 128, height: 40 },
+    { id: "t", type: "target", data: { label: "结束" }, width: 128, height: 40 },
+  ],
+  [edge("s", "a"), edge("s", "b"), edge("a", "c"), edge("b", "c"), edge("c", "t")],
+);
+
 /** 链式移动 / 外部插入用的 DAG：两条互不相邻的链 */
 export const EDITING_GRAPH = graph(
   [

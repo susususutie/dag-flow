@@ -41,6 +41,7 @@
 - **输入结构通用**：`nodes/edges/nodeTypes`。
 - **渲染与交互壳**：`StDag` 容器、SVG 边层、viewport、节点容器、选择与平移缩放。
 - **内置基础叠加组件**：Controls、ControlButton、Background、MiniMap、NodeToolbar、OverlayPortal、ViewportPortal。
+- NodeToolbar 是节点锚定的成品工具栏；OverlayPortal / ViewportPortal 是屏幕坐标/图坐标的底层挂载点，内容自行定位，不承担节点工具栏职责。
 - **布局与公共契约专用**：只接受 stDAG，只承诺正交零交叉。
 - 如果未来需要通用 DAG，另做组件或包，不在本组件增加通用 fallback。
 
@@ -160,7 +161,7 @@
 - 重叠策略：共线 overlap 单独统计；当前串并联数据的共享主干属于允许 overlap；crossing 必须为零。
 - 边叠压：SVG 无 z-index，绘制顺序 = `edges` 数组顺序；结构段固定最底层，悬停边临时置顶。
 - 结构路径与命中路径：可见结构段纳入校验；透明命中路径排除。
-- 叠加层：Controls、Background、MiniMap、NodeToolbar、OverlayPortal、ViewportPortal 由本包提供；它们读取视口/布局快照，不参与布局几何。
+- 叠加层：Controls、Background、MiniMap、NodeToolbar、OverlayPortal、ViewportPortal 由本包提供；NodeToolbar 按目标节点自动定位，两个 Portal 只提供图层挂载、内容自行定位；它们读取视口/布局快照，不参与布局几何。
 
 ---
 
@@ -394,7 +395,7 @@ nodes/edges
 - 主干布局已复现旧版流程画布的中央主干/分叉汇合视觉；编辑后重新构建串并联分解，支持 LR/RL/TB/BT，不存在通用分层回退。
 - 全项目重构完成：旧 DagFlow/store/hooks/additional-components 已删除，新实现按 types/utils/container/components/hooks/styles 分层；包名统一为 `st-dag`，主组件 `StDag`。
 - 内置 Controls、ControlButton、Background、MiniMap、NodeToolbar、OverlayPortal、ViewportPortal 与 `StDagContext`；`StDagProvider` + hooks 提供外部状态读取。
-- playground 覆盖基础布局、可布局的串并联、方向、间距对齐、自定义节点、外部插入/链式移动、非法图诊断与附加组件；真实浏览器 smoke 验证了渲染、附加组件与外部拖入插入。
+- playground 覆盖基础布局、可布局的串并联、方向、间距对齐、自定义节点、外部插入/链式移动、非法图诊断、画布层与附加组件；真实浏览器 smoke 验证了渲染、附加组件与外部拖入插入。
 - 当前全量 19 个测试文件、153 个测试通过。
 
 待完成：

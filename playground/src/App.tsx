@@ -11,6 +11,8 @@ import BackgroundDemo from "./demos/BackgroundDemo.tsx";
 import ControlsDemo from "./demos/ControlsDemo.tsx";
 import MiniMapDemo from "./demos/MiniMapDemo.tsx";
 import NodeToolbarDemo from "./demos/NodeToolbarDemo.tsx";
+import ViewportPortalDemo from "./demos/ViewportPortalDemo.tsx";
+import OverlayPortalDemo from "./demos/OverlayPortalDemo.tsx";
 
 interface Scene {
   key: string;
@@ -36,6 +38,13 @@ const SCENES: Array<{ group: string; items: Scene[] }> = [
     items: [
       { key: "custom-nodes", label: "自定义节点", render: <CustomNodesDemo /> },
       { key: "editing", label: "外部插入与链式移动", render: <EditingDemo /> },
+    ],
+  },
+  {
+    group: "画布层",
+    items: [
+      { key: "viewport-portal", label: "ViewportPortal 视口层", render: <ViewportPortalDemo /> },
+      { key: "overlay-portal", label: "OverlayPortal 覆盖层", render: <OverlayPortalDemo /> },
     ],
   },
   {

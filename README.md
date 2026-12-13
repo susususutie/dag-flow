@@ -188,9 +188,67 @@ import { Background, Controls, MiniMap, StDag } from "st-dag";
 - `MiniMap`：缩略图，绘制节点与当前视口，点击可平移定位。
 - `NodeToolbar`：按 `selectedNodeId` 或显式 `nodeId` 定位到节点附近，支持 top/right/bottom/left 与 start/center/end 对齐；内容不随画布缩放。
 - `ControlButton`：可放进 `Controls` 的自定义按钮，复用控制按钮样式。
-- `OverlayPortal`：挂载到画布覆盖层，不随平移/缩放。
-- `ViewportPortal`：挂载到画布视口层，随平移/缩放。
 - 自定义覆盖层可通过 `useStDagContext()` 读取 `viewport`、`canvasSize`、`selectedNodeId`、`fitView`、`zoomIn`、`zoomOut`、`getLayoutSnapshot` 等能力。
+
+## 画布层
+
+`ViewportPortal` 与 `OverlayPortal` 把内容挂到画布的两个固定图层，本身不内置具体 UI，不属于附加组件。
+
+`NodeToolbar` 是节点工具栏的成品组件：按节点与视口自动定位，内置方向/对齐与事件处理。只需要“节点旁固定大小的工具条”时优先用它；两个 Portal 用来承载 NodeToolbar 覆盖不了的场景。
+
+- `ViewportPortal`：视口层，使用图坐标（与节点 `position` 一致），随平移/缩放。常用：分组框与区域标签、节点注释、对齐参考线、世界坐标的拖拽落点与操作控件。
+- `OverlayPortal`：覆盖层，使用屏幕坐标，不随平移/缩放。常用：图例/HUD、光标跟随提示、底部提示条、拖拽 DragOverlay，以及需要自定义锚定方式（多节点包围盒、边、光标）的浮层。
+
+### ViewportPortal
+
+```tsx
+import { StDag, ViewportPortal, useNode } from "st-dag";
+
+function NodeNote() {
+  const node = useNode("a");
+  if (!node) return null;
+  return (
+    <div style={{ position: "absolute", left: node.position.x, top: node.position.y - 28 }}>
+      节点注释
+    </div>
+  );
+}
+
+<StDag nodes={nodes} edges={edges}>
+  <ViewportPortal>
+    <NodeNote />
+  </ViewportPortal>
+</StDag>;
+```
+
+分组框同理：用 `useNodes()` 取目标节点的 `position`、`width`、`height`，取包围盒后画绝对定位的边框。
+
+### OverlayPortal
+
+屏幕空间内容直接按画布左上角定位，例如固定在角落的缩放 HUD：
+
+```tsx
+import { OverlayPortal, StDag, useViewport } from "st-dag";
+
+function ZoomHud() {
+  const { zoom } = useViewport();
+  return (
+    <div style={{ position: "absolute", right: 16, bottom: 16, zIndex: 2 }}>
+      {Math.round(zoom * 100)}%
+    </div>
+  );
+}
+
+<StDag nodes={nodes} edges={edges}>
+  <OverlayPortal>
+    <ZoomHud />
+  </OverlayPortal>
+</StDag>;
+```
+
+光标跟随提示、通知和拖拽 DragOverlay 也在这一层实现。确实需要跟随节点、但 `NodeToolbar` 的方向/对齐不够用时，再把图坐标投影成屏幕坐标：`left = node.position.x * zoom + viewport.x`，`top = node.position.y * zoom + viewport.y`。
+
+覆盖层默认位于视口层（`z-index: 1`）之下，需要盖住节点时给内容设置 `z-index`；可交互内容要阻止 `pointerdown` / `click` / `wheel` 冒泡，否则会触发画布平移、清空选中或缩放。只读的图例、提示条设置 `pointer-events: none`，避免挡住画布拖拽。
 
 ## Provider 与 hooks
 
@@ -344,7 +402,8 @@ const edges = [
 - DOM 几何：`extractCanvasGeometry`、`parseOrthogonalPath`、`normalizeViewportPoint`、`parseEdgeId`、`flattenQuadraticBezier`
 - Hooks：`useStDag`、`useNodes`、`useNode`、`useEdges`、`useEdge`、`useViewport`、`useSelection`、`useNodesInitialized`、`useLayoutStatus`
 - 编辑：`insertNodeOnEdge`、`moveNodeToEdge`
-- 附加组件：`Controls`、`ControlButton`、`Background`、`MiniMap`、`NodeToolbar`、`OverlayPortal`、`ViewportPortal`、`useStDagContext`
+- 附加组件：`Controls`、`ControlButton`、`Background`、`MiniMap`、`NodeToolbar`、`useStDagContext`
+- 画布层：`OverlayPortal`、`ViewportPortal`
 - 类型：`StDagProps`、`StDagHandle`、`StDagProviderProps`、`StDagNodeProps`、`StDagNodeTypes`、`StDagEdgeStates`、`StDagNode`、`StDagEdge`、`StDagGraph`、`StDagValidation`、`StDagLayoutStatus`、`StDagLayoutSnapshot` 等
 
 ## 限制
@@ -364,4 +423,4 @@ vp run playground#build
 vp pack
 ```
 
-playground 覆盖基础布局、复杂串并联结构、方向、间距对齐、自定义节点、外部插入/链式移动、非法图诊断、附加组件与 Provider + Hooks。
+playground 覆盖基础布局、复杂串并联结构、方向、间距对齐、自定义节点、外部插入/链式移动、非法图诊断、画布层、附加组件与 Provider + Hooks。
