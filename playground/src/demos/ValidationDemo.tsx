@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StDag, type StDagGraph, type StDagValidation } from "st-dag";
-import { Hint, Toolbar, edge, graph, node, sourceNode, targetNode } from "./shared.tsx";
+import { Toolbar, edge, graph, node, sourceNode, targetNode } from "./shared.tsx";
 
 interface Scenario {
   key: string;
@@ -139,10 +139,6 @@ export default function ValidationDemo() {
           <p className="demo-code-json">{codes.join(", ") || "—"}</p>
         </aside>
       </div>
-      <Hint>
-        校验顺序：结构/端点/简单图 → 无环 → 单源单汇 → 可平面 → 补 s-&gt;t
-        后仍可平面。非法图不会进入布局， 画布只显示结构化错误。
-      </Hint>
     </div>
   );
 }

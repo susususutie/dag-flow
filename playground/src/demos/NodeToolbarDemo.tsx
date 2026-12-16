@@ -6,7 +6,7 @@ import {
   type NodeToolbarAlign,
   type NodeToolbarPosition,
 } from "st-dag";
-import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
+import { BASIC_GRAPH, Toolbar } from "./shared.tsx";
 
 const POSITIONS: NodeToolbarPosition[] = ["top", "right", "bottom", "left"];
 const ALIGNS: NodeToolbarAlign[] = ["start", "center", "end"];
@@ -108,11 +108,6 @@ export default function NodeToolbarDemo() {
           </NodeToolbar>
         </StDag>
       </div>
-      <Hint>
-        <code>nodeId</code> 指定目标节点（不传则跟随选中节点）；<code>isVisible</code>{" "}
-        强制显示/隐藏；<code>position</code>/<code>align</code>/<code>offset</code>{" "}
-        控制位置与间距。点击画布节点可切换选中。
-      </Hint>
     </div>
   );
 }

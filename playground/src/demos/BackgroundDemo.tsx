@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Background, StDag } from "st-dag";
-import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
+import { BASIC_GRAPH, Toolbar } from "./shared.tsx";
 
 /** Background：点阵/网格背景，随视口平移缩放 */
 export default function BackgroundDemo() {
@@ -52,10 +52,6 @@ export default function BackgroundDemo() {
           <Background variant={variant} gap={gap} size={size} />
         </StDag>
       </div>
-      <Hint>
-        <code>variant</code> 切换 dots/grid；<code>gap</code> 控制纹理间距；<code>size</code>{" "}
-        控制点半径或线宽（均为画布坐标，随缩放变化）。
-      </Hint>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Background, ControlButton, Controls, StDag, type StDagPanelPosition } from "st-dag";
-import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
+import { BASIC_GRAPH, Toolbar } from "./shared.tsx";
 
 const POSITIONS: StDagPanelPosition[] = [
   "top-left",
@@ -96,11 +96,6 @@ export default function ControlsDemo() {
           </Controls>
         </StDag>
       </div>
-      <Hint>
-        <code>position</code>/<code>showZoom</code>/<code>zoomStep</code>/<code>showFitView</code>/
-        <code>orientation</code> 控制内置按钮；<code>children</code> 可放入{" "}
-        <code>ControlButton</code> 添加自定义按钮。
-      </Hint>
     </div>
   );
 }

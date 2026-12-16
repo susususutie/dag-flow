@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Background, MiniMap, StDag, type StDagPanelPosition } from "st-dag";
-import { BASIC_GRAPH, Hint, Toolbar } from "./shared.tsx";
+import { BASIC_GRAPH, Toolbar } from "./shared.tsx";
 
 const POSITIONS: StDagPanelPosition[] = [
   "top-left",
@@ -113,11 +113,6 @@ export default function MiniMapDemo() {
           />
         </StDag>
       </div>
-      <Hint>
-        <code>pannable</code> 开启后可拖拽视口框；<code>zoomable</code> 开启后滚轮缩放；
-        <code>autoShow</code> 在图完全可见时隐藏；<code>width/height/padding</code>{" "}
-        控制尺寸与内边距。
-      </Hint>
     </div>
   );
 }

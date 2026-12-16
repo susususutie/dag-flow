@@ -1,14 +1,6 @@
 import { useState } from "react";
 import { Handle, StDag, type StDagNodeProps, type StDagNodeTypes, type StDagNode } from "st-dag";
-import {
-  Hint,
-  STATUS_NODE_TYPES,
-  Toolbar,
-  edge,
-  graph,
-  sourceNode,
-  targetNode,
-} from "./shared.tsx";
+import { STATUS_NODE_TYPES, Toolbar, edge, graph, sourceNode, targetNode } from "./shared.tsx";
 
 /** 指标节点：从 data 读取数值并渲染自定义结构 */
 function MetricNode({ id, data, selected }: StDagNodeProps) {
@@ -69,9 +61,6 @@ export default function CustomNodesDemo() {
           onSelectionChange={setSelected}
         />
       </div>
-      <Hint>
-        未注册类型回退到默认节点；自定义节点通过 Handle 声明 target/source 端口（方向跟随画布）。
-      </Hint>
     </div>
   );
 }

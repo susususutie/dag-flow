@@ -8,7 +8,7 @@ import {
   useSelection,
   useStDag,
 } from "st-dag";
-import { BASIC_GRAPH, Hint } from "./shared.tsx";
+import { BASIC_GRAPH } from "./shared.tsx";
 
 function Inspector() {
   const nodes = useNodes();
@@ -52,10 +52,6 @@ export default function ProviderDemo() {
         </div>
         <Inspector />
       </StDagProvider>
-      <Hint>
-        外层 Inspector 通过 useNodes/useEdges/useSelection/useStDag 读取同一画布状态； 直接使用
-        StDag 时也会自动创建内部 Provider，hooks 可写在 children 中。
-      </Hint>
     </div>
   );
 }

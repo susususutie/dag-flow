@@ -5,10 +5,9 @@ import {
   type StDagExternalDropParams,
   type StDagGraph,
   type StDagHandle,
-  type StDagLayoutStatus,
   type StDagNode,
 } from "st-dag";
-import { EDITING_GRAPH, Hint, LayoutStatusBadge, Toolbar, node } from "./shared.tsx";
+import { EDITING_GRAPH, Hint, Toolbar, node } from "./shared.tsx";
 
 function describeResult(result: StDagEditResult | undefined): string {
   if (!result) return "画布尚未就绪";
@@ -21,7 +20,6 @@ export default function EditingDemo() {
   const canvasRef = useRef<StDagHandle>(null);
   const [graphState, setGraphState] = useState<StDagGraph>(EDITING_GRAPH);
   const [controlled, setControlled] = useState(true);
-  const [status, setStatus] = useState<StDagLayoutStatus | null>(null);
   const [logs, setLogs] = useState<string[]>(["等待操作"]);
   const dropSequence = useRef(0);
   const manualSequence = useRef(0);
@@ -112,7 +110,6 @@ export default function EditingDemo() {
         <button type="button" className="demo-chip demo-chip--active" onClick={toggleControlled}>
           {controlled ? "受控模式" : "非受控模式"}
         </button>
-        <LayoutStatusBadge status={status} />
       </Toolbar>
       <div className="demo-editing">
         <aside className="demo-palette">
@@ -151,7 +148,6 @@ export default function EditingDemo() {
             nodeGap={28}
             fitView
             style={{ height: "100%" }}
-            onLayoutStatus={setStatus}
             onGraphChange={handleGraphChange}
             onExternalDrop={handleDrop}
           />
@@ -165,10 +161,6 @@ export default function EditingDemo() {
           </ul>
         </aside>
       </div>
-      <Hint>
-        外部拖入返回节点后走「拆边插入 → 整图校验 → 布局 →
-        提交」；任一步失败保持原图。链式移动只允许入度=出度=1 的节点。
-      </Hint>
     </div>
   );
 }

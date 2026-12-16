@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { StDag, type StDagDirection, type StDagHandle, type StDagLayoutStatus } from "st-dag";
-import { BASIC_GRAPH, Hint, LayoutStatusBadge, Toolbar } from "./shared.tsx";
+import { BASIC_GRAPH, Toolbar } from "./shared.tsx";
 
 const DIRECTIONS: Array<{ value: StDagDirection; label: string }> = [
   { value: "LR", label: "从左到右" },
@@ -32,7 +32,6 @@ export default function DirectionDemo() {
             {item.value} · {item.label}
           </button>
         ))}
-        <LayoutStatusBadge status={status} />
       </Toolbar>
       <div className="demo-canvas">
         <StDag
@@ -45,9 +44,6 @@ export default function DirectionDemo() {
           onLayoutStatus={setStatus}
         />
       </div>
-      <Hint>
-        主轴方向同时决定布局与端口朝向；同一套串并联主干布局支持 LR/TB/RL/BT，RL/BT 通过镜像实现。
-      </Hint>
     </div>
   );
 }

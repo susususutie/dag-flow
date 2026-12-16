@@ -1,13 +1,6 @@
 import type { ReactNode } from "react";
 import { Handle } from "st-dag";
-import type {
-  StDagEdge,
-  StDagGraph,
-  StDagLayoutStatus,
-  StDagNode,
-  StDagNodeProps,
-  StDagNodeTypes,
-} from "st-dag";
+import type { StDagEdge, StDagGraph, StDagNode, StDagNodeProps, StDagNodeTypes } from "st-dag";
 
 type StatusColor = "primary" | "success" | "error" | "warning" | "processing" | "default";
 
@@ -80,16 +73,6 @@ export function Toolbar({ children }: ToolbarProps) {
 
 export function Hint({ children }: { children: ReactNode }) {
   return <p className="demo-hint">{children}</p>;
-}
-
-export function LayoutStatusBadge({ status }: { status: StDagLayoutStatus | null }) {
-  if (!status) return <span className="demo-badge demo-badge--muted">等待布局</span>;
-  if (status.certified) return <span className="demo-badge demo-badge--ok">几何认证通过</span>;
-  return (
-    <span className="demo-badge demo-badge--error" title={status.reason}>
-      未认证
-    </span>
-  );
 }
 
 /** 基础 DAG：单源单汇 + 二路分叉/汇合 */

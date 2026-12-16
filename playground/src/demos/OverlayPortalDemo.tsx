@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Background, OverlayPortal, StDag, useStDagContext, useViewport } from "st-dag";
-import { Hint, PORTAL_GRAPH, Toolbar } from "./shared.tsx";
+import { PORTAL_GRAPH, Toolbar } from "./shared.tsx";
 
 interface HoverInfo {
   x: number;
@@ -144,12 +144,6 @@ export default function OverlayPortalDemo() {
           </OverlayPortal>
         </StDag>
       </div>
-      <Hint>
-        三个示例都是屏幕空间内容：图例
-        HUD、光标跟随提示、底部提示条。只需要“节点旁固定大小的工具条”时直接用{" "}
-        <code>NodeToolbar</code>；这里演示 NodeToolbar 覆盖不了的场景。图例和提示条设置{" "}
-        <code>pointer-events: none</code>，避免挡住画布拖拽。
-      </Hint>
     </div>
   );
 }

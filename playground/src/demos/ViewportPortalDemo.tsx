@@ -8,7 +8,7 @@ import {
   useNodes,
   useStDag,
 } from "st-dag";
-import { Hint, PORTAL_GRAPH, Toolbar } from "./shared.tsx";
+import { PORTAL_GRAPH, Toolbar } from "./shared.tsx";
 
 function BranchRegion() {
   const status = useLayoutStatus();
@@ -117,11 +117,6 @@ export default function ViewportPortalDemo() {
           </ViewportPortal>
         </StDag>
       </div>
-      <Hint>
-        三个示例都在 <code>ViewportPortal</code>{" "}
-        中，使用图坐标：分组框圈住并行分支、注释跟随节点、按钮随缩放变小。图坐标交互控件要阻止{" "}
-        <code>pointerdown</code>/<code>click</code> 冒泡，否则会触发画布平移或清空选中。
-      </Hint>
     </div>
   );
 }
