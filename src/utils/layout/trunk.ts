@@ -1,4 +1,5 @@
 import type { XYPosition } from "../../types/general.ts";
+import type { StDagJustify } from "../../types/layout.ts";
 import type { LayoutPath, LayoutStep } from "./structure.ts";
 
 export interface TrunkLayoutOptions {
@@ -8,8 +9,10 @@ export interface TrunkLayoutOptions {
   vGap?: number;
   /** 主轴方向，horizontal 从左到右，vertical 从上到下 */
   direction?: "horizontal" | "vertical";
-  /** 并行组在交叉轴上的对齐方式，默认 center（旧 flow 视觉） */
+  /** 交叉轴（主干）对齐，类比 flexbox 的 align-items；默认 center */
   align?: "start" | "center" | "end";
+  /** 主轴（并行分支落位）对齐，类比 flexbox 的 justify-content；默认 start */
+  justify?: StDagJustify;
   /** 未测量节点默认宽度 */
   defaultNodeWidth?: number;
   /** 未测量节点默认高度 */
@@ -43,6 +46,7 @@ export function layoutTrunk(
     vGap = 16,
     direction = "horizontal",
     align = "center",
+    justify = "start",
     defaultNodeWidth = 150,
     defaultNodeHeight = 40,
   } = opts;
@@ -82,13 +86,15 @@ export function layoutTrunk(
     // 每条并行路径沿主轴串联，路径间沿交叉轴堆叠。
     const rowGeom = paths.map((path) => {
       let mainLength = 0;
+      let widthSum = 0;
       let maxCrossSize = 0;
       for (const id of path) {
         const d = dim(id);
+        widthSum += mainSize(d);
         mainLength += mainSize(d) + (mainLength === 0 ? 0 : hGap);
         maxCrossSize = Math.max(maxCrossSize, crossSize(d));
       }
-      return { path, mainLength, crossSize: maxCrossSize };
+      return { path, mainLength, widthSum, crossSize: maxCrossSize };
     });
 
     // 并行组节点前预留分叉段；前一步的 exit 已包含其汇合段。
@@ -108,21 +114,44 @@ export function layoutTrunk(
       pinnedInStep.length > 0 ? mainPosition(pinned.get(pinnedInStep[0])!) : defaultStepMain;
     const stepMainLength = rowGeom.reduce((acc, row) => Math.max(acc, row.mainLength), 0);
 
-    const groupCrossSize =
-      rowGeom.reduce((acc, row) => acc + row.crossSize, 0) + (paths.length - 1) * vGap;
-    const groupCrossStart =
-      centerCross -
-      (align === "center" ? groupCrossSize / 2 : align === "end" ? groupCrossSize : 0);
+    // 行中心即该分支节点的端口中心；交叉轴按行中心对齐，主轴在组跨度内移动整条分支。
+    let rowOffset = 0;
+    const rowCenters = rowGeom.map((row) => {
+      const center = rowOffset + row.crossSize / 2;
+      rowOffset += row.crossSize + vGap;
+      return center;
+    });
+    const firstRowCenter = rowCenters[0] ?? 0;
+    const lastRowCenter = rowCenters[rowCenters.length - 1] ?? firstRowCenter;
+    // center 取中间分支（偶数条为中间两条之间），保证主干穿过中间分支。
+    const middle = rowCenters.length;
+    const centerRowAnchor =
+      middle === 0
+        ? 0
+        : middle % 2 === 1
+          ? rowCenters[(middle - 1) / 2]
+          : (rowCenters[middle / 2 - 1] + rowCenters[middle / 2]) / 2;
+    const groupCrossAnchor =
+      align === "start" ? firstRowCenter : align === "end" ? lastRowCenter : centerRowAnchor;
+    const groupCrossStart = centerCross - groupCrossAnchor;
 
     let rowCross = groupCrossStart;
     for (const row of rowGeom) {
-      let nodeMain = stepMain;
+      const spaceBetween = justify === "space-between" && row.path.length > 1;
+      const mainShift =
+        justify === "start" || justify === "space-between"
+          ? 0
+          : justify === "end"
+            ? stepMainLength - row.mainLength
+            : (stepMainLength - row.mainLength) / 2;
+      const gap = spaceBetween ? (stepMainLength - row.widthSum) / (row.path.length - 1) : hGap;
+      let nodeMain = stepMain + mainShift;
       for (const id of row.path) {
         const d = dim(id);
         if (!pinned.has(id)) {
           result.set(id, position(nodeMain, rowCross + (row.crossSize - crossSize(d)) / 2));
         }
-        nodeMain += mainSize(d) + hGap;
+        nodeMain += mainSize(d) + gap;
       }
       if (row.path.length > 0) {
         rowCross += row.crossSize + vGap;

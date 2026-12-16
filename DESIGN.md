@@ -135,7 +135,8 @@
 - `direction`：主方向，同时控制端口方向；默认从左到右。
 - `rankGap`：主轴连接段/相邻层间距，映射到旧版流程布局的 hGap。
 - `nodeGap`：并行分支之间的间距，映射到旧版流程布局的 vGap。
-- `align`：并行组在交叉轴上的对齐方式：start/center/end；默认 center，保持旧版视觉。
+- `align`：并行组在交叉轴（主干方向）上的对齐方式：start/center/end；默认 center。center 让主干穿过中间分支（偶数条分支为中间两条之间），两条分支时与旧版视觉一致。
+- `justify`：并行分支在组内主轴跨度上的落位：start/center/end/space-between；默认 start，保持旧版视觉；space-between 只拉伸多节点分支的内部间距，单节点分支保持在组起点。
 - 如果引擎不原生支持这些参数，适配或后处理 MUST 在验收中证明参数生效。
 
 ### 4.3 布局结果
@@ -328,7 +329,7 @@ nodes/edges
 
 ## 8. 架构与 API 约束
 
-- 公共 API 以 `nodes/edges/nodeTypes/edgeStates/direction/rankGap/nodeGap/align/layoutEngine/planarity/onInvalid/onLayoutStatus/onGraphChange/onExternalDrop` 为核心。
+- 公共 API 以 `nodes/edges/nodeTypes/edgeStates/direction/rankGap/nodeGap/align/justify/layoutEngine/planarity/onInvalid/onLayoutStatus/onGraphChange/onExternalDrop` 为核心。
 - 图状态由画布内部状态管理，并同步到 `StDagProvider` 的可订阅 store；edges 是一等数据；编辑失败保持原图。
 - 实例方法包括：`fitView`、`zoomIn`、`zoomOut`、`getViewport`、`getGraph`、`getNodes`、`getNode`、`getEdges`、`getEdge`、`selectNode`、`clearSelection`、`getLayoutStatus`、`getLayoutSnapshot`、`insertNodeOnEdge`、`moveNodeToEdge`。
 - Provider/hooks：`StDagProvider`、`useStDag`、`useNodes`、`useNode`、`useEdges`、`useEdge`、`useViewport`、`useSelection`、`useNodesInitialized`、`useLayoutStatus`；一个 Provider 对应一个画布实例。

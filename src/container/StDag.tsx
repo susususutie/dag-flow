@@ -82,8 +82,9 @@ function layoutOptionsKey(
   rankGap: number,
   nodeGap: number,
   align: StDagProps["align"],
+  justify: StDagProps["justify"],
 ): string {
-  return `${direction ?? "LR"}|${rankGap}|${nodeGap}|${align ?? "start"}`;
+  return `${direction ?? "LR"}|${rankGap}|${nodeGap}|${align ?? "center"}|${justify ?? "start"}`;
 }
 
 function sameDimensions(
@@ -131,6 +132,7 @@ function StDagInner({
   rankGap = DEFAULT_RANK_GAP,
   nodeGap = DEFAULT_NODE_GAP,
   align = "center",
+  justify = "start",
   layoutEngine,
   planarity,
   width,
@@ -245,7 +247,7 @@ function StDagInner({
     () => withFallbackDimensions(graph.nodes, dimensions),
     [dimensions, graph.nodes],
   );
-  const optionsKey = layoutOptionsKey(direction, rankGap, nodeGap, align);
+  const optionsKey = layoutOptionsKey(direction, rankGap, nodeGap, align, justify);
 
   useEffect(() => {
     if (!validation.ok) {
@@ -279,7 +281,7 @@ function StDagInner({
           nodes: graph.nodes,
           edges: graph.edges,
           dimensions: layoutDimensions,
-          options: { direction, rankGap, nodeGap, align },
+          options: { direction, rankGap, nodeGap, align, justify },
         });
         if (cancelled || requestId !== layoutRequestRef.current) return;
 
@@ -321,6 +323,7 @@ function StDagInner({
     graph,
     layoutDimensions,
     engine,
+    justify,
     nodeGap,
     onLayoutStatusRef,
     optionsKey,
@@ -562,7 +565,7 @@ function StDagInner({
           nodes: candidate.nodes,
           edges: candidate.edges,
           dimensions: candidateDimensions,
-          options: { direction, rankGap, nodeGap, align },
+          options: { direction, rankGap, nodeGap, align, justify },
         });
 
         if (graphRef.current !== startGraph) {
@@ -616,6 +619,7 @@ function StDagInner({
       engine,
       checker,
       layoutDimensions,
+      justify,
       nodeGap,
       onGraphChangeRef,
       onInvalidRef,
@@ -689,7 +693,8 @@ function StDagInner({
       getEdge: (id) =>
         graphRef.current.edges.find((edge) => (edge.id ?? `${edge.source}->${edge.target}`) === id),
       selectNode: (id) => {
-        if (!graphRef.current.nodes.some((node) => node.id === id)) return false;
+        const node = graphRef.current.nodes.find((item) => item.id === id);
+        if (!node || node.interactive === false) return false;
         handleSelectNode(id);
         return true;
       },

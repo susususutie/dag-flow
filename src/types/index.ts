@@ -24,6 +24,7 @@ export type {
 export type {
   StDagAlign,
   StDagDimensions,
+  StDagJustify,
   StDagLayoutEngine,
   StDagLayoutInput,
   StDagLayoutOptions,

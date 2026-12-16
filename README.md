@@ -98,14 +98,17 @@ interface StDagEdge<T = Record<string, unknown>> {
 
 `stDagLayoutEngine` 是项目唯一布局：它先把 `nodes/edges` 分解为布局专用的串并联结构，再计算中央主干、分叉与汇合路由。布局结果必须通过 `validateOrthogonalLayout` 的最终几何验收才会渲染。
 
-| prop           | 默认值     | 说明                                         |
-| -------------- | ---------- | -------------------------------------------- |
-| `direction`    | `"LR"`     | `LR` / `RL` / `TB` / `BT`                    |
-| `rankGap`      | `160`      | 主轴连接段/相邻层间距                        |
-| `nodeGap`      | `16`       | 并行分支间距                                 |
-| `align`        | `"center"` | 并行组交叉轴对齐：`start` / `center` / `end` |
-| `layoutEngine` | 内置       | 同步或异步布局引擎                           |
-| `planarity`    | 内置       | 可注入的 `PlanarityChecker`                  |
+| prop           | 默认值     | 说明                                                                   |
+| -------------- | ---------- | ---------------------------------------------------------------------- |
+| `direction`    | `"LR"`     | `LR` / `RL` / `TB` / `BT`                                              |
+| `rankGap`      | `160`      | 主轴连接段/相邻层间距                                                  |
+| `nodeGap`      | `16`       | 并行分支间距                                                           |
+| `align`        | `"center"` | 交叉轴（主干）对齐：`start` / `center` / `end`                         |
+| `justify`      | `"start"`  | 主轴（并行分支落位）对齐：`start` / `center` / `end` / `space-between` |
+| `layoutEngine` | 内置       | 同步或异步布局引擎                                                     |
+| `planarity`    | 内置       | 可注入的 `PlanarityChecker`                                            |
+
+`align` / `justify` 类比 flexbox 的 `align-items` / `justify-content`：`align` 以主干为基准，`start` 让首条分支端口落在主干上、`end` 贴末条分支，`center` 让主干穿过中间分支（偶数条分支时为中间两条之间）；`justify` 在组内主轴跨度内移动整条分支，`start` / `center` / `end` 分别对齐分支头、居中、对齐分支尾，`space-between` 则拉大多节点分支的内部间距，使各分支首尾同时对齐。`space-between` 下单节点分支保持在组起点，`rankGap` 成为最小间距。两者只影响位置，不改变节点尺寸。
 
 布局认证失败时不会降级为交叉布局：`onLayoutStatus` 会收到 `certified: false` 与原因，画布显示“布局未通过认证”。
 
@@ -336,7 +339,7 @@ const nodeTypes: StDagNodeTypes = { card: CardNode };
 
 ## 结构要求
 
-`nodes/edges` 必须是 **可布局的两端串并联 stDAG**：单源单汇、可平面、可分解为串行链与一层并行组的组合。画布内部构建布局专用的串并联分解，并使用唯一的主干/分叉/汇合布局，不需要额外传入布局结构或布局引擎。
+`nodes/edges` 必须是 **可布局的两端串并联 stDAG**：单源单汇、可平面、可分解为串行链与一层并行组的组合。两组并行分支之间如果需要在汇合总线处继续接下一组，必须插入一个连接节点；不经过连接节点的全连接并行组会构成非 st-planar 图，被校验拒绝。连接节点可以注册一个不渲染内容的 `nodeTypes` 组件，把 `width` / `height` 设为 `1`，并设置 `interactive: false`；这样它只参与布局，不展示、不可点击、不进入键盘焦点，视觉上就是两条总线之间的一条直线。画布内部构建布局专用的串并联分解，并使用唯一的主干/分叉/汇合布局，不需要额外传入布局结构或布局引擎。
 
 ```tsx
 const nodes = ["Start", "A", "B1", "B2-1", "B2-2", "B3", "C", "End"].map((id) => ({

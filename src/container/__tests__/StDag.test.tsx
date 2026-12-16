@@ -71,6 +71,89 @@ describe("StDag 渲染", () => {
     await waitFor(() => expect(onLayoutStatus).toHaveBeenCalledWith({ certified: true }));
   });
 
+  it("align / justify 传入布局引擎，配置变化时重新布局", async () => {
+    const engine = makeEngine();
+    const { rerender } = render(
+      <StDag
+        nodes={nodes}
+        edges={edges}
+        layoutEngine={engine}
+        planarity={alwaysPlanar}
+        width={800}
+        height={400}
+        align="start"
+        justify="end"
+      />,
+    );
+
+    await waitFor(() =>
+      expect(engine.mock.calls.at(-1)?.[0].options).toMatchObject({
+        align: "start",
+        justify: "end",
+      }),
+    );
+    const calls = engine.mock.calls.length;
+
+    rerender(
+      <StDag
+        nodes={nodes}
+        edges={edges}
+        layoutEngine={engine}
+        planarity={alwaysPlanar}
+        width={800}
+        height={400}
+        align="center"
+        justify="start"
+      />,
+    );
+
+    await waitFor(() => expect(engine.mock.calls.length).toBeGreaterThan(calls));
+    expect(engine.mock.calls.at(-1)?.[0].options).toMatchObject({
+      align: "center",
+      justify: "start",
+    });
+  });
+
+  it("interactive:false 节点不可点击、不可聚焦、不可选择", async () => {
+    const ref = createRef<StDagHandle>();
+    const onSelectionChange = vi.fn();
+    const junctionNodes: StDagNode[] = [
+      { id: "s", data: {}, width: 100, height: 40 },
+      { id: "j", data: {}, width: 1, height: 1, interactive: false },
+      { id: "t", data: {}, width: 100, height: 40 },
+    ];
+    const { container } = render(
+      <StDag
+        ref={ref}
+        nodes={junctionNodes}
+        edges={[
+          { source: "s", target: "j" },
+          { source: "j", target: "t" },
+        ]}
+        layoutEngine={makeEngine()}
+        planarity={alwaysPlanar}
+        width={800}
+        height={400}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
+
+    await waitFor(() => expect(ref.current?.getLayoutStatus()?.certified).toBe(true));
+    const junction = container.querySelector<HTMLElement>('[data-node-id="j"]');
+    if (!junction) throw new Error("缺少节点 j");
+
+    expect(junction.getAttribute("role")).toBeNull();
+    expect(junction.getAttribute("tabindex")).toBeNull();
+    expect(junction.getAttribute("aria-hidden")).toBe("true");
+    expect(junction.getAttribute("data-interactive")).toBe("false");
+    expect(junction.style.pointerEvents).toBe("none");
+
+    fireEvent.click(junction);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(ref.current?.selectNode("j")).toBe(false);
+    expect(ref.current?.getNode("j")?.selected).toBe(false);
+  });
+
   it("悬停边临时置顶，离开后恢复原绘制顺序", async () => {
     const { container } = render(
       <StDag

@@ -51,6 +51,39 @@ describe("默认布局：直接消费 nodes/edges", () => {
     }
   });
 
+  it("混合尺寸在全部对齐组合下仍认证", () => {
+    const nodes = ["s", "a1", "a2", "b1", "t"].map((id) => ({ id }));
+    const edges = [
+      { source: "s", target: "a1" },
+      { source: "a1", target: "a2" },
+      { source: "a2", target: "t" },
+      { source: "s", target: "b1" },
+      { source: "b1", target: "t" },
+    ];
+    const sizes = new Map([
+      ["s", { width: 100, height: 40 }],
+      ["a1", { width: 120, height: 40 }],
+      ["a2", { width: 150, height: 200 }],
+      ["b1", { width: 220, height: 56 }],
+      ["t", { width: 100, height: 40 }],
+    ]);
+
+    for (const align of ["start", "center", "end"] as const) {
+      for (const justify of ["start", "center", "end", "space-between"] as const) {
+        for (const direction of ["LR", "RL", "TB", "BT"] as const) {
+          const result = stDagLayoutEngine({
+            nodes,
+            edges,
+            dimensions: sizes,
+            options: { direction, rankGap: 160, nodeGap: 16, align, justify },
+          });
+          expect(result.status.certified, `${direction}/${align}/${justify}`).toBe(true);
+          expect(result.status.validation?.metrics.crossings).toBe(0);
+        }
+      }
+    }
+  });
+
   it("插入节点后重新分解仍可认证", () => {
     const edges = EDGES.filter((edge) => !(edge.source === "A" && edge.target === "B1")).concat([
       { id: "A->x", source: "A", target: "x" },

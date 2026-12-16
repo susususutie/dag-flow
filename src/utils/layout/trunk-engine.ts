@@ -142,6 +142,7 @@ export function createTrunkLayoutEngine(
       vGap: options.nodeGap ?? defaults.vGap ?? 16,
       direction: trunkDirection,
       align: options.align,
+      justify: options.justify,
       defaultNodeWidth: 150,
       defaultNodeHeight: 40,
     });

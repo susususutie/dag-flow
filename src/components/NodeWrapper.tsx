@@ -29,6 +29,8 @@ export default function NodeWrapper({
   onMeasure,
 }: NodeWrapperProps) {
   const elementRef = useRef<HTMLDivElement>(null);
+  const interactive = node.interactive !== false;
+  const isSelected = interactive && selected;
 
   useEffect(() => {
     const element = elementRef.current;
@@ -54,27 +56,38 @@ export default function NodeWrapper({
       data-st-dag-node={node.id}
       data-id={node.id}
       data-node-id={node.id}
-      data-selected={selected ? "true" : "false"}
-      role="button"
-      tabIndex={0}
+      data-selected={isSelected ? "true" : "false"}
+      data-interactive={interactive ? "true" : "false"}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-hidden={interactive ? undefined : true}
       style={{
         transform: `translate(${position?.x ?? 0}px, ${position?.y ?? 0}px)`,
         visibility: position ? "visible" : "hidden",
         width: node.width,
         height: node.height,
+        pointerEvents: interactive ? undefined : "none",
       }}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect(node.id);
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        onSelect(node.id);
-      }}
+      onPointerDown={interactive ? (event) => event.stopPropagation() : undefined}
+      onClick={
+        interactive
+          ? (event) => {
+              event.stopPropagation();
+              onSelect(node.id);
+            }
+          : undefined
+      }
+      onKeyDown={
+        interactive
+          ? (event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              onSelect(node.id);
+            }
+          : undefined
+      }
     >
-      <NodeComponent id={node.id} type={node.type} data={node.data ?? {}} selected={selected} />
+      <NodeComponent id={node.id} type={node.type} data={node.data ?? {}} selected={isSelected} />
     </div>
   );
 }

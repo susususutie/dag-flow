@@ -181,3 +181,70 @@ describe("默认边网络", () => {
     );
   });
 });
+
+describe("对齐与总线", () => {
+  it("center 交叉轴对齐让分叉/汇合总线关于主干对称", () => {
+    const flow: LayoutStep[] = ["s", [["m1"], ["m2"]], "t"];
+    const dimensions = new Map([
+      ["s", { width: 100, height: 40 }],
+      ["m1", { width: 100, height: 220 }],
+      ["m2", { width: 100, height: 56 }],
+      ["t", { width: 100, height: 40 }],
+    ]);
+    const positions = layoutTrunk(flow, dimensions, new Map(), {
+      hGap: 160,
+      vGap: 16,
+      align: "center",
+    });
+    const nodeMap = new Map(
+      [...dimensions.keys()].map((id) => [id, { id, position: positions.get(id)! }]),
+    );
+    const routes = getLayoutEdgeRoutes(flow, nodeMap, dimensions, "horizontal");
+    const route = (id: string) => routes.find((item) => item.id === id)!.points;
+
+    expect(route("split:1:m1")[0].y).toBe(0);
+    expect(route("split:1:m2")[0].y).toBe(0);
+    expect(route("split:1:m1").at(-1)!.y).toBe(-77);
+    expect(route("split:1:m2").at(-1)!.y).toBe(77);
+    expect(route("merge:1:m1").at(-1)!.y).toBe(0);
+    expect(route("merge:1:m2").at(-1)!.y).toBe(0);
+    expect(route("merge:1:m1")[0].y).toBe(-77);
+    expect(route("merge:1:m2")[0].y).toBe(77);
+  });
+
+  it("justify 只移动分支，不改变分叉/汇合总线坐标", () => {
+    const flow: LayoutStep[] = ["s", [["a1", "a2"], ["b1"]], "t"];
+    const dimensions = new Map(
+      ["s", "a1", "a2", "b1", "t"].map((id) => [id, { width: 100, height: 40 }]),
+    );
+    const routesFor = (justify: "start" | "center" | "end") => {
+      const positions = layoutTrunk(flow, dimensions, new Map(), {
+        hGap: 160,
+        vGap: 16,
+        justify,
+      });
+      const nodeMap = new Map(
+        [...dimensions.keys()].map((id) => [id, { id, position: positions.get(id)! }]),
+      );
+      return getLayoutEdgeRoutes(flow, nodeMap, dimensions, "horizontal");
+    };
+    const start = routesFor("start");
+    const center = routesFor("center");
+    const end = routesFor("end");
+    const route = (routes: typeof start, id: string) =>
+      routes.find((item) => item.id === id)!.points;
+
+    for (const routes of [start, center, end]) {
+      expect(route(routes, "split:1:a1")[0]).toEqual({ x: 260, y: 0 });
+      expect(route(routes, "merge:1:a2").at(-1)).toEqual({ x: 940, y: 0 });
+      expect(route(routes, "transition:0->1")).toEqual([
+        { x: 100, y: 0 },
+        { x: 260, y: 0 },
+      ]);
+    }
+
+    expect(route(start, "split:1:b1").at(-1)!.x).toBe(420);
+    expect(route(center, "split:1:b1").at(-1)!.x).toBe(550);
+    expect(route(end, "split:1:b1").at(-1)!.x).toBe(680);
+  });
+});

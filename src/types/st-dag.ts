@@ -13,6 +13,8 @@ export interface StDagNode<T = Record<string, unknown>> {
   data?: T;
   width?: number;
   height?: number;
+  /** 默认 true；为 false 时不参与点击、键盘焦点和程序化选择，可用于不可见连接点 */
+  interactive?: boolean;
 }
 
 /** stDAG 边：默认 id 为 source->target */

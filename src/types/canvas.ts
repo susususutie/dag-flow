@@ -3,6 +3,7 @@ import type { XYPosition } from "./general.ts";
 import type {
   StDagAlign,
   StDagDimensions,
+  StDagJustify,
   StDagLayoutEngine,
   StDagLayoutStatus,
 } from "./layout.ts";
@@ -92,7 +93,10 @@ export interface StDagProps {
   rankGap?: number;
   /** 节点框之间的最小间距 */
   nodeGap?: number;
+  /** 交叉轴（主干）对齐，类比 flexbox 的 align-items；默认 center */
   align?: StDagAlign;
+  /** 主轴（并行分支落位）对齐，类比 flexbox 的 justify-content；默认 start */
+  justify?: StDagJustify;
   /** 缺省使用内置 stDAG 正交布局引擎 */
   layoutEngine?: StDagLayoutEngine;
   /** 缺省使用内置平面性检查器 */
